@@ -29,7 +29,9 @@
       },
       "package": "edu.iba.suk.skillx",
       "permissions": [
-        "CAMERA"
+        "CAMERA",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "plugins": [
@@ -44,6 +46,14 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "9b5bcb1e-a085-4716-8164-538d4e860e4f"
+      }
     }
   }
 }

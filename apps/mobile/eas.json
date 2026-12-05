@@ -9,12 +9,12 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://your-api-service.onrender.com/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://skillx-api.onrender.com/api/v1"
       }
     },
     "production": {
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://your-api-service.onrender.com/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://skillx-api.onrender.com/api/v1"
       }
     }
   }
