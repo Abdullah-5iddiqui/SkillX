@@ -1,5 +1,10 @@
 import mongoose, { Document, Schema, Types } from "mongoose";
-import { TransactionType, TransactionStatus } from "@skillx/shared-contracts";
+import {
+  TransactionType,
+  TransactionStatus,
+  TransactionTypeSchema,
+  TransactionStatusSchema
+} from "@skillx/shared-contracts";
 
 export interface ITransaction extends Document {
   transactionId: string;
@@ -25,7 +30,7 @@ const transactionSchema = new Schema<ITransaction>(
     type: {
       type: String,
       required: true,
-      enum: ["promo_credit", "escrow_lock", "escrow_release", "escrow_refund"],
+      enum: TransactionTypeSchema.options,
       index: true
     },
     amount: {
@@ -51,7 +56,7 @@ const transactionSchema = new Schema<ITransaction>(
     status: {
       type: String,
       required: true,
-      enum: ["pending", "completed", "failed"],
+      enum: TransactionStatusSchema.options,
       default: "completed"
     },
     description: {

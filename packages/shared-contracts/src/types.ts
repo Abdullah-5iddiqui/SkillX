@@ -13,7 +13,9 @@ import {
   SendMessageSchema,
   CreateReviewSchema,
   GetMessagesQuerySchema,
-  VerifyQrPayloadSchema
+  VerifyQrPayloadSchema,
+  TransactionTypeSchema,
+  TransactionStatusSchema
 } from "./schemas";
 
 export type Department = z.infer<typeof DepartmentSchema>;
@@ -31,13 +33,9 @@ export type CreateReviewInput = z.infer<typeof CreateReviewSchema>;
 export type GetMessagesQuery = z.infer<typeof GetMessagesQuerySchema>;
 export type VerifyQrPayloadInput = z.infer<typeof VerifyQrPayloadSchema>;
 
-export type TransactionType =
-  | "promo_credit"
-  | "escrow_lock"
-  | "escrow_release"
-  | "escrow_refund";
+export type TransactionType = z.infer<typeof TransactionTypeSchema>;
 
-export type TransactionStatus = "pending" | "completed" | "failed";
+export type TransactionStatus = z.infer<typeof TransactionStatusSchema>;
 
 export interface UserProfile {
   _id: string;

@@ -21,34 +21,26 @@ import {
   GraduationCap,
 } from "lucide-react-native";
 import { COLORS } from "../../src/constants/theme";
-import { TransactionType } from "@skillx/shared-contracts";
+import { TransactionType, WalletSummary } from "@skillx/shared-contracts";
 import { mobileApiClient } from "../../src/services/mobileApiClient";
 import { useMobileAuth } from "../../src/hooks/useMobileAuth";
 
-interface TransactionItem {
-  id: string;
-  type: TransactionType;
-  amount: number;
-  balanceAfter: number;
-  description: string;
-  createdAt: string;
-  sessionId?: string;
-}
-
 export default function WalletScreen() {
   const router = useRouter();
-  const { user, logout, refreshUser } = useMobileAuth();
+  const { user, logout, refreshProfile } = useMobileAuth();
 
-  const { data: ledger = [], isLoading, refetch } = useQuery<TransactionItem[]>({
-    queryKey: ["wallet-transactions"],
+  const { data: wallet, isLoading, refetch } = useQuery<WalletSummary>({
+    queryKey: ["wallet"],
     queryFn: async () => {
-      const res = await mobileApiClient.get("/wallet/transactions");
-      return res.data.data || [];
+      const res = await mobileApiClient.get("/wallet");
+      return res.data;
     },
   });
 
+  const ledger = wallet?.recentTransactions || [];
+
   const handleRefresh = async () => {
-    await refreshUser();
+    await refreshProfile();
     await refetch();
   };
 
@@ -71,7 +63,7 @@ export default function WalletScreen() {
       case "escrow_lock":
         return <ArrowUpRight size={18} color="#DC2626" />;
       case "escrow_release":
-      case "initial_grant":
+      case "promo_credit":
       case "escrow_refund":
         return <ArrowDownLeft size={18} color="#16A34A" />;
       default:
@@ -101,7 +93,7 @@ export default function WalletScreen() {
             <Coins size={22} color={COLORS.gold} />
             <Text style={styles.cardBadge}>Available</Text>
           </View>
-          <Text style={styles.balanceAmount}>{user?.tokenBalance ?? 0}</Text>
+          <Text style={styles.balanceAmount}>{wallet?.tokenBalance ?? user?.tokenBalance ?? 0}</Text>
           <Text style={styles.balanceLabel}>SkillX Tokens</Text>
         </View>
 
@@ -112,7 +104,7 @@ export default function WalletScreen() {
             <Text style={[styles.cardBadge, { color: COLORS.navy }]}>Locked</Text>
           </View>
           <Text style={[styles.balanceAmount, { color: COLORS.navy }]}>
-            {user?.tokensInEscrow ?? 0}
+            {wallet?.escrowBalance ?? user?.escrowBalance ?? 0}
           </Text>
           <Text style={styles.balanceLabel}>In Escrow</Text>
         </View>
@@ -124,7 +116,7 @@ export default function WalletScreen() {
             <Text style={[styles.cardBadge, { color: COLORS.teal }]}>Earned</Text>
           </View>
           <Text style={[styles.balanceAmount, { color: COLORS.teal }]}>
-            {user?.tokensEarned ?? 0}
+            {wallet?.totalEarned ?? 0}
           </Text>
           <Text style={styles.balanceLabel}>Lifetime Hours</Text>
         </View>
@@ -184,7 +176,7 @@ export default function WalletScreen() {
                     {isNegative ? "-" : "+"}
                     {item.amount} Token
                   </Text>
-                  <Text style={styles.balanceAfterText}>Bal: {item.balanceAfter}</Text>
+                  <Text style={styles.balanceAfterText}>{item.status}</Text>
                 </View>
               </View>
             );

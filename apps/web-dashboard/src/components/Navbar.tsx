@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/navigation";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Coins, Lock, LogOut, User as UserIcon, BookOpen, Calendar, Compass } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -24,7 +24,7 @@ export function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand Logo */}
         <div className="flex items-center space-x-3">
-          <a href="/explore" className="flex items-center space-x-2 group">
+          <Link href="/explore" className="flex items-center space-x-2 group">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-accent to-teal-400 flex items-center justify-center font-black text-xl text-white shadow-inner group-hover:scale-105 transition-transform">
               SX
             </div>
@@ -36,12 +36,12 @@ export function Navbar() {
                 Sukkur IBA University
               </span>
             </div>
-          </a>
+          </Link>
         </div>
 
         {/* Desktop Navigation Links */}
         <nav className="hidden md:flex items-center space-x-1 lg:space-x-2">
-          <a
+          <Link
             href="/explore"
             className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
               pathname === "/explore" || pathname === "/"
@@ -51,8 +51,8 @@ export function Navbar() {
           >
             <Compass className="w-4 h-4 text-teal-300" />
             Explore
-          </a>
-          <a
+          </Link>
+          <Link
             href="/bookings"
             className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
               pathname?.startsWith("/bookings")
@@ -62,8 +62,8 @@ export function Navbar() {
           >
             <Calendar className="w-4 h-4 text-teal-300" />
             Bookings
-          </a>
-          <a
+          </Link>
+          <Link
             href="/wallet"
             className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
               pathname === "/wallet"
@@ -73,7 +73,7 @@ export function Navbar() {
           >
             <Coins className="w-4 h-4 text-amber-400" />
             Wallet
-          </a>
+          </Link>
         </nav>
 
         {/* User Balance & Profile */}
@@ -81,7 +81,7 @@ export function Navbar() {
           {isAuthenticated && user ? (
             <>
               {/* Wallet Pill */}
-              <a
+              <Link
                 href="/wallet"
                 className="flex items-center space-x-2 bg-slate-900/60 hover:bg-slate-900/80 border border-amber-500/30 px-3 py-1.5 rounded-full transition-all text-xs font-semibold"
               >
@@ -96,12 +96,13 @@ export function Navbar() {
                     <span>{currentEscrow}</span>
                   </div>
                 )}
-              </a>
+              </Link>
 
               {/* User Dropdown */}
               <div className="relative">
                 <button
                   onClick={() => setDropdownOpen(!dropdownOpen)}
+                  aria-label="Open account menu"
                   className="flex items-center space-x-2 focus:outline-none p-1 rounded-full hover:ring-2 hover:ring-teal-400 transition"
                 >
                   <div className="w-8 h-8 rounded-full bg-teal-600 text-white font-bold flex items-center justify-center text-xs shadow">
@@ -122,13 +123,21 @@ export function Navbar() {
                       </span>
                     </div>
 
-                    <a
+                    <Link
+                      href="/profile"
+                      className="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                    >
+                      <UserIcon className="w-4 h-4 text-teal-600" />
+                      Edit Profile & Skills
+                    </Link>
+
+                    <Link
                       href="/wallet"
                       className="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2"
                     >
                       <Coins className="w-4 h-4 text-amber-600" />
                       Manage Token Wallet
-                    </a>
+                    </Link>
 
                     <button
                       onClick={logout}
@@ -142,12 +151,12 @@ export function Navbar() {
               </div>
             </>
           ) : (
-            <a
+            <Link
               href="/auth"
               className="bg-accent hover:bg-accent-hover text-white text-xs font-bold px-4 py-2 rounded-lg shadow-sm transition"
             >
               Sign In
-            </a>
+            </Link>
           )}
         </div>
       </div>

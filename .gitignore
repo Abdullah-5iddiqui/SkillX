@@ -1,5 +1,6 @@
 node_modules
 .turbo
+.expo
 dist
 .next
 build
@@ -7,3 +8,4 @@ build
 .DS_Store
 .env
 .env.local
+packages/shared-contracts/src/*.js

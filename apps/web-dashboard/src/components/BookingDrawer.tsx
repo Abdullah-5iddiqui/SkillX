@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { UserProfile, CampusHub, CampusHubSchema } from "@skillx/shared-contracts";
 import { X, Calendar, Clock, MapPin, Coins, AlertCircle, CheckCircle2 } from "lucide-react";
 import { apiClient } from "@/lib/apiClient";
@@ -24,6 +24,17 @@ export function BookingDrawer({ tutor, isOpen, onClose, onSuccess }: BookingDraw
   const [durationHours, setDurationHours] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setSkill(tutor?.skillsToTeach?.[0] || "");
+      setScheduledDate("");
+      setScheduledTime("");
+      setCampusHub(tutor?.campusHubPreference || "Knowledge Center");
+      setDurationHours(1);
+      setError(null);
+    }
+  }, [isOpen, tutor]);
 
   if (!isOpen || !tutor) return null;
 
@@ -90,6 +101,7 @@ export function BookingDrawer({ tutor, isOpen, onClose, onSuccess }: BookingDraw
           </div>
           <button
             onClick={onClose}
+            aria-label="Close booking drawer"
             className="text-white/80 hover:text-white p-1 rounded-full hover:bg-white/10 transition"
           >
             <X className="w-5 h-5" />
@@ -197,6 +209,29 @@ export function BookingDrawer({ tutor, isOpen, onClose, onSuccess }: BookingDraw
             </div>
           </div>
 
+          {/* Duration Selector */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              Duration (1 Token / Hour)
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {[1, 2, 3].map((hrs) => (
+                <button
+                  key={hrs}
+                  type="button"
+                  onClick={() => setDurationHours(hrs)}
+                  className={`py-2 rounded-xl border text-xs font-bold transition ${
+                    durationHours === hrs
+                      ? "border-teal-500 bg-teal-50 text-teal-900 ring-1 ring-teal-500"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  {hrs} {hrs === 1 ? "Hour" : "Hours"}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Escrow Token Cost Preview */}
           <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -204,7 +239,9 @@ export function BookingDrawer({ tutor, isOpen, onClose, onSuccess }: BookingDraw
                 <Coins className="w-5 h-5 text-amber-600" />
               </div>
               <div>
-                <p className="text-xs font-bold text-slate-900">1 Token Cost</p>
+                <p className="text-xs font-bold text-slate-900">
+                  {durationHours} {durationHours === 1 ? "Token" : "Tokens"} Cost
+                </p>
                 <p className="text-[11px] text-slate-500">Locked safely into ACID escrow</p>
               </div>
             </div>
@@ -230,7 +267,9 @@ export function BookingDrawer({ tutor, isOpen, onClose, onSuccess }: BookingDraw
               disabled={isSubmitting}
               className="px-6 py-2.5 rounded-xl bg-iba-navy hover:bg-primary-hover text-white text-xs font-bold shadow-md hover:shadow-lg disabled:opacity-50 transition-all flex items-center gap-2"
             >
-              {isSubmitting ? "Locking Escrow..." : "Confirm & Lock 1 Token"}
+              {isSubmitting
+                ? "Locking Escrow..."
+                : `Confirm & Lock ${durationHours} ${durationHours === 1 ? "Token" : "Tokens"}`}
             </button>
           </div>
         </form>

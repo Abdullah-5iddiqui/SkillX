@@ -23,25 +23,18 @@ import {
   ShieldCheck,
 } from "lucide-react-native";
 import { COLORS } from "../../src/constants/theme";
-import { BookingStatus, CAMPUS_HUBS } from "@skillx/shared-contracts";
+import { SessionBooking, SessionStatus, UserProfile } from "@skillx/shared-contracts";
 import { mobileApiClient } from "../../src/services/mobileApiClient";
 import { useMobileAuth } from "../../src/hooks/useMobileAuth";
 import { QRCodeModal } from "../../src/components/QRCodeModal";
 import { QRScannerModal } from "../../src/components/QRScannerModal";
 
-interface SessionItem {
-  id: string;
-  learnerId: string;
-  learnerName: string;
-  tutorId: string;
-  tutorName: string;
-  skill: string;
-  campusHub: string;
-  scheduledTime: string;
-  durationHours: number;
-  tokenCost: number;
-  status: BookingStatus;
-  verificationPin?: string;
+function getPeerId(peer: string | UserProfile): string {
+  return typeof peer === "string" ? peer : peer._id;
+}
+
+function getPeerName(peer: string | UserProfile, fallback: string): string {
+  return typeof peer === "string" ? fallback : peer.name || fallback;
 }
 
 export default function SessionsScreen() {
@@ -55,7 +48,7 @@ export default function SessionsScreen() {
   const [showQrSessionId, setShowQrSessionId] = useState<string | null>(null);
   const [scanQrSessionId, setScanQrSessionId] = useState<string | null>(null);
 
-  const { data: sessions = [], isLoading, refetch } = useQuery<SessionItem[]>({
+  const { data: sessions = [], isLoading, refetch } = useQuery<SessionBooking[]>({
     queryKey: ["bookings"],
     queryFn: async () => {
       const res = await mobileApiClient.get("/bookings", {
@@ -100,7 +93,7 @@ export default function SessionsScreen() {
 
   const displayedSessions = activeTab === "active" ? activeSessions : historySessions;
 
-  const renderStatusBadge = (status: BookingStatus) => {
+  const renderStatusBadge = (status: SessionStatus) => {
     switch (status) {
       case "pending":
         return <Text style={[styles.statusBadge, styles.statusPending]}>Pending Confirmation</Text>;
@@ -148,7 +141,7 @@ export default function SessionsScreen() {
       ) : (
         <FlatList
           data={displayedSessions}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => item._id}
           contentContainerStyle={styles.listContent}
           onRefresh={refetch}
           refreshing={isLoading}
@@ -166,9 +159,10 @@ export default function SessionsScreen() {
             </View>
           }
           renderItem={({ item }) => {
-            const isLearner = user?.id === item.learnerId;
-            const peerName = isLearner ? item.tutorName : item.learnerName;
-            const hubInfo = CAMPUS_HUBS[item.campusHub as keyof typeof CAMPUS_HUBS];
+            const isLearner = user?._id === getPeerId(item.learner);
+            const peerName = isLearner
+              ? getPeerName(item.tutor, "Tutor")
+              : getPeerName(item.learner, "Learner");
 
             return (
               <View style={styles.sessionCard}>
@@ -197,7 +191,7 @@ export default function SessionsScreen() {
                 <View style={styles.metaSection}>
                   <View style={styles.metaRow}>
                     <MapPin size={14} color={COLORS.teal} />
-                    <Text style={styles.metaText}>{hubInfo?.name || item.campusHub}</Text>
+                    <Text style={styles.metaText}>{item.campusHub}</Text>
                   </View>
                   <View style={styles.metaRow}>
                     <Clock size={14} color={COLORS.slate400} />
@@ -219,7 +213,7 @@ export default function SessionsScreen() {
                     <TouchableOpacity
                       style={[styles.btn, styles.btnDecline]}
                       onPress={() =>
-                        updateStatusMutation.mutate({ id: item.id, action: "reject" })
+                        updateStatusMutation.mutate({ id: item._id, action: "reject" })
                       }
                     >
                       <XCircle size={16} color="#DC2626" />
@@ -228,7 +222,7 @@ export default function SessionsScreen() {
                     <TouchableOpacity
                       style={[styles.btn, styles.btnAccept]}
                       onPress={() =>
-                        updateStatusMutation.mutate({ id: item.id, action: "accept" })
+                        updateStatusMutation.mutate({ id: item._id, action: "accept" })
                       }
                     >
                       <CheckCircle2 size={16} color="#FFFFFF" />
@@ -243,7 +237,7 @@ export default function SessionsScreen() {
                     <TouchableOpacity
                       style={[styles.btn, styles.btnCancel]}
                       onPress={() =>
-                        updateStatusMutation.mutate({ id: item.id, action: "cancel" })
+                        updateStatusMutation.mutate({ id: item._id, action: "cancel" })
                       }
                     >
                       <Text style={styles.btnCancelText}>Cancel Request (Refund Token)</Text>
@@ -257,7 +251,7 @@ export default function SessionsScreen() {
                     <View style={styles.actionRow}>
                       <TouchableOpacity
                         style={styles.chatButton}
-                        onPress={() => router.push(`/chat/${item.id}`)}
+                        onPress={() => router.push(`/chat/${item._id}`)}
                       >
                         <MessageSquare size={16} color={COLORS.navy} />
                         <Text style={styles.chatButtonText}>Chat</Text>
@@ -266,7 +260,7 @@ export default function SessionsScreen() {
                       {isLearner ? (
                         <TouchableOpacity
                           style={styles.qrButton}
-                          onPress={() => setShowQrSessionId(item.id)}
+                          onPress={() => setShowQrSessionId(item._id)}
                         >
                           <QrCode size={16} color="#FFFFFF" />
                           <Text style={styles.qrButtonText}>Show QR Handshake</Text>
@@ -274,7 +268,7 @@ export default function SessionsScreen() {
                       ) : (
                         <TouchableOpacity
                           style={styles.scanButton}
-                          onPress={() => setScanQrSessionId(item.id)}
+                          onPress={() => setScanQrSessionId(item._id)}
                         >
                           <Scan size={16} color="#FFFFFF" />
                           <Text style={styles.scanButtonText}>Scan Learner QR</Text>
@@ -312,11 +306,14 @@ export default function SessionsScreen() {
       {/* Show QR Modal (Learner) */}
       {showQrSessionId && (
         <QRCodeModal
-          visible={!!showQrSessionId}
+          isOpen={!!showQrSessionId}
           onClose={() => setShowQrSessionId(null)}
           sessionId={showQrSessionId}
+          campusHub={
+            sessions.find((s) => s._id === showQrSessionId)?.campusHub || "Knowledge Center"
+          }
           verificationPin={
-            sessions.find((s) => s.id === showQrSessionId)?.verificationPin
+            sessions.find((s) => s._id === showQrSessionId)?.verificationPin
           }
         />
       )}

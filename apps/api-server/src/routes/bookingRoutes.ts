@@ -3,7 +3,8 @@ import {
   CreateBookingSchema,
   UpdateBookingStatusSchema,
   GetBookingsQuerySchema,
-  VerifyQrPayloadSchema
+  VerifyQrPayloadSchema,
+  ObjectIdParamSchema
 } from "@skillx/shared-contracts";
 import {
   createBookingHandler,
@@ -22,11 +23,11 @@ router.use(authenticate);
 
 router.post("/", validate(CreateBookingSchema, "body"), createBookingHandler);
 router.get("/", validate(GetBookingsQuerySchema, "query"), listBookingsHandler);
-router.get("/:id", getBookingByIdHandler);
-router.patch("/:id/status", validate(UpdateBookingStatusSchema, "body"), updateBookingStatusHandler);
+router.get("/:id", validate(ObjectIdParamSchema, "params"), getBookingByIdHandler);
+router.patch("/:id/status", validate(ObjectIdParamSchema, "params"), validate(UpdateBookingStatusSchema, "body"), updateBookingStatusHandler);
 
 // QR Code Handshake Endpoints
-router.get("/:id/qr-payload", getQrPayloadHandler);
-router.post("/:id/verify-qr", validate(VerifyQrPayloadSchema, "body"), verifyQrHandler);
+router.get("/:id/qr-payload", validate(ObjectIdParamSchema, "params"), getQrPayloadHandler);
+router.post("/:id/verify-qr", validate(ObjectIdParamSchema, "params"), validate(VerifyQrPayloadSchema, "body"), verifyQrHandler);
 
 export default router;

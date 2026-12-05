@@ -59,8 +59,9 @@ export async function searchSkills(req: Request, res: Response): Promise<void> {
 
     if (q && q.trim().length > 0) {
       const skillField = type === "learn" ? "skillsToLearn" : "skillsToTeach";
+      const escaped = q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       // Case-insensitive substring regex match on target skills array
-      filter[skillField] = { $regex: q.trim(), $options: "i" };
+      filter[skillField] = { $regex: escaped, $options: "i" };
     }
 
     const skip = (page - 1) * limit;
@@ -76,7 +77,7 @@ export async function searchSkills(req: Request, res: Response): Promise<void> {
     const totalPages = Math.ceil(total / limit) || 1;
 
     const responseData: PaginatedResult<UserProfile> = {
-      data: users.map(formatUserProfile),
+      data: users.map((u) => ({ ...formatUserProfile(u), email: "" })),
       total,
       page,
       limit,

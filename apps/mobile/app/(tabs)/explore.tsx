@@ -15,32 +15,13 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { Search, Star, BookOpen, Clock, Calendar, Check } from "lucide-react-native";
 import { COLORS } from "../../src/constants/theme";
-import { CampusHub, CampusHubEnum } from "@skillx/shared-contracts";
+import { CampusHub, CampusHubSchema, DepartmentSchema, UserProfile } from "@skillx/shared-contracts";
 import { mobileApiClient } from "../../src/services/mobileApiClient";
 import { useMobileAuth } from "../../src/hooks/useMobileAuth";
 import { CampusHubPicker } from "../../src/components/CampusHubPicker";
 import { TokenBadge } from "../../src/components/TokenBadge";
 
-const DEPARTMENTS = [
-  "All",
-  "Computer Science",
-  "Software Engineering",
-  "Business Administration",
-  "Electrical Engineering",
-  "Mathematics",
-];
-
-interface PeerUser {
-  id: string;
-  name: string;
-  email: string;
-  department: string;
-  skillsOffered: string[];
-  skillsWanted: string[];
-  rating: number;
-  reviewCount: number;
-  tokenBalance: number;
-}
+const DEPARTMENTS = ["All", ...DepartmentSchema.options];
 
 export default function ExploreScreen() {
   const queryClient = useQueryClient();
@@ -50,16 +31,16 @@ export default function ExploreScreen() {
   const [selectedDept, setSelectedDept] = useState("All");
 
   // Booking Modal State
-  const [selectedTutor, setSelectedTutor] = useState<PeerUser | null>(null);
+  const [selectedTutor, setSelectedTutor] = useState<UserProfile | null>(null);
   const [selectedSkill, setSelectedSkill] = useState("");
-  const [selectedHub, setSelectedHub] = useState<CampusHub>(CampusHubEnum.LIBRARY_GROUND);
+  const [selectedHub, setSelectedHub] = useState<CampusHub>(CampusHubSchema.options[0]);
   const [scheduledHoursAhead, setScheduledHoursAhead] = useState(24);
 
   // Fetch tutors/peers
-  const { data: peers = [], isLoading, refetch } = useQuery<PeerUser[]>({
+  const { data: peers = [], isLoading, refetch } = useQuery<UserProfile[]>({
     queryKey: ["peers", search, selectedDept],
     queryFn: async () => {
-      const res = await mobileApiClient.get("/skills/search", {
+      const res = await mobileApiClient.get("/users/search", {
         params: {
           q: search || undefined,
           department: selectedDept !== "All" ? selectedDept : undefined,
@@ -74,7 +55,7 @@ export default function ExploreScreen() {
       if (!selectedTutor || !selectedSkill) return;
       const scheduledTime = new Date(Date.now() + scheduledHoursAhead * 60 * 60 * 1000).toISOString();
       const res = await mobileApiClient.post("/bookings", {
-        tutorId: selectedTutor.id,
+        tutorId: selectedTutor._id,
         skill: selectedSkill,
         campusHub: selectedHub,
         scheduledTime,
@@ -98,8 +79,8 @@ export default function ExploreScreen() {
     },
   });
 
-  const openBooking = (tutor: PeerUser) => {
-    if (user && user.id === tutor.id) {
+  const openBooking = (tutor: UserProfile) => {
+    if (user && user._id === tutor._id) {
       Alert.alert("Anti-Self Trading", "You cannot book a skill session with yourself.");
       return;
     }
@@ -108,12 +89,12 @@ export default function ExploreScreen() {
       return;
     }
     setSelectedTutor(tutor);
-    setSelectedSkill(tutor.skillsOffered[0] || "General Tutoring");
-    setSelectedHub(CampusHubEnum.LIBRARY_GROUND);
+    setSelectedSkill(tutor.skillsToTeach?.[0] || "General Tutoring");
+    setSelectedHub(CampusHubSchema.options[0]);
     setScheduledHoursAhead(24);
   };
 
-  const filteredPeers = peers.filter((p) => p.id !== user?.id);
+  const filteredPeers = peers.filter((p) => p._id !== user?._id);
 
   return (
     <View style={styles.container}>
@@ -163,7 +144,7 @@ export default function ExploreScreen() {
       ) : (
         <FlatList
           data={filteredPeers}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => item._id}
           contentContainerStyle={styles.listContent}
           onRefresh={refetch}
           refreshing={isLoading}
@@ -203,7 +184,7 @@ export default function ExploreScreen() {
               <View style={styles.skillsSection}>
                 <Text style={styles.skillsLabel}>Offered Skills:</Text>
                 <View style={styles.skillsRow}>
-                  {item.skillsOffered.map((skill, idx) => (
+                  {(item.skillsToTeach || []).map((skill, idx) => (
                     <View key={idx} style={styles.skillBadge}>
                       <Text style={styles.skillBadgeText}>{skill}</Text>
                     </View>
@@ -237,7 +218,7 @@ export default function ExploreScreen() {
 
               <Text style={styles.modalSectionLabel}>Select Skill</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
-                {selectedTutor.skillsOffered.map((s) => (
+                {(selectedTutor.skillsToTeach || []).map((s) => (
                   <TouchableOpacity
                     key={s}
                     style={[styles.skillSelectChip, selectedSkill === s && styles.skillSelectChipActive]}

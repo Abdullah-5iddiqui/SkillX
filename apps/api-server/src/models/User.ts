@@ -56,12 +56,14 @@ const userSchema = new Schema<IUser>(
     tokenBalance: {
       type: Number,
       required: true,
-      default: 5
+      default: 5,
+      min: 0
     },
     escrowBalance: {
       type: Number,
       required: true,
-      default: 0
+      default: 0,
+      min: 0
     },
     rating: {
       type: Number,

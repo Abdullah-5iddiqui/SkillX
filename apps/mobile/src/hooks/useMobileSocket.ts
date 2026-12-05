@@ -10,16 +10,18 @@ export function useMobileSocket(sessionId?: string) {
   const socketRef = useRef<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [typingUser, setTypingUser] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    let socket: Socket;
+    let isMounted = true;
 
     async function initSocket() {
       const token = await getToken();
-      if (!token) return;
+      if (!token || !isMounted) return;
 
-      socket = io(SOCKET_URL, {
+      const socket = io(SOCKET_URL, {
         auth: { token },
         transports: ["websocket"],
         reconnection: true,
@@ -30,6 +32,7 @@ export function useMobileSocket(sessionId?: string) {
       socketRef.current = socket;
 
       socket.on("connect", () => {
+        if (!isMounted) return;
         setIsConnected(true);
         setError(null);
         if (sessionId) {
@@ -38,24 +41,40 @@ export function useMobileSocket(sessionId?: string) {
       });
 
       socket.on("disconnect", () => {
-        setIsConnected(false);
+        if (isMounted) setIsConnected(false);
       });
 
       socket.on("chat_error", (data: { message: string }) => {
-        setError(data.message);
+        if (isMounted) setError(data.message);
       });
 
       socket.on("new_message", (message: ChatMessage) => {
+        if (!isMounted) return;
         setMessages((prev) => {
           if (prev.some((m) => m.id === message.id)) return prev;
           return [...prev, message];
         });
+      });
+
+      socket.on("typing", (data: { userName?: string; isTyping?: boolean }) => {
+        if (!isMounted) return;
+        if (data?.isTyping && data?.userName) {
+          setTypingUser(data.userName);
+          if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+          typingTimeoutRef.current = setTimeout(() => {
+            if (isMounted) setTypingUser(null);
+          }, 2500);
+        } else {
+          setTypingUser(null);
+        }
       });
     }
 
     initSocket();
 
     return () => {
+      isMounted = false;
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
       if (socketRef.current) {
         socketRef.current.disconnect();
         socketRef.current = null;
@@ -72,11 +91,22 @@ export function useMobileSocket(sessionId?: string) {
     }
   }, []);
 
+  const sendTyping = useCallback((targetSessionId: string) => {
+    if (socketRef.current?.connected && targetSessionId) {
+      socketRef.current.emit("typing", {
+        sessionId: targetSessionId,
+        isTyping: true
+      });
+    }
+  }, []);
+
   return {
     isConnected,
     messages,
     setMessages,
+    typingUser,
     error,
-    sendMessage
+    sendMessage,
+    sendTyping
   };
 }

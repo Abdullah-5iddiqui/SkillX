@@ -7,8 +7,18 @@ export interface SendOtpEmailOptions {
   otp: string;
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export async function sendOtpEmail({ email, name, otp }: SendOtpEmailOptions): Promise<void> {
   const isSmtpConfigured = Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS);
+  const safeName = escapeHtml(name);
 
   const htmlContent = `
 <!DOCTYPE html>
@@ -38,7 +48,7 @@ export async function sendOtpEmail({ email, name, otp }: SendOtpEmailOptions): P
       <p>Sukkur IBA University Peer Exchange</p>
     </div>
     <div class="body">
-      <div class="greeting">Assalamu Alaikum, ${name}!</div>
+      <div class="greeting">Assalamu Alaikum, ${safeName}!</div>
       <p class="instruction">
         Use the 6-digit one-time passcode below to verify your Sukkur IBA student identity and activate your SkillX wallet with <strong>5 Promo Tokens</strong>.
       </p>
@@ -58,15 +68,17 @@ export async function sendOtpEmail({ email, name, otp }: SendOtpEmailOptions): P
 </html>
   `;
 
-  if (!isSmtpConfigured || env.NODE_ENV !== "production") {
-    console.log("------------------------------------------------------------------");
-    console.log(`[EMAIL SERVICE] Mock Dispatch -> To: ${email} (${name})`);
-    console.log(`[EMAIL SERVICE] Verification OTP Code: ${otp}`);
-    console.log(`[EMAIL SERVICE] Expiry: 10 minutes`);
-    console.log("------------------------------------------------------------------");
-    if (!isSmtpConfigured) {
-      return;
+  if (!isSmtpConfigured) {
+    if (env.NODE_ENV === "development") {
+      console.log("------------------------------------------------------------------");
+      console.log(`[EMAIL SERVICE] Mock Dispatch -> To: ${email} (${name})`);
+      console.log(`[EMAIL SERVICE] Verification OTP Code: ${otp}`);
+      console.log(`[EMAIL SERVICE] Expiry: 10 minutes`);
+      console.log("------------------------------------------------------------------");
+    } else if (env.NODE_ENV === "production") {
+      throw new Error("SMTP configuration is required in production");
     }
+    return;
   }
 
   const transporter = nodemailer.createTransport({

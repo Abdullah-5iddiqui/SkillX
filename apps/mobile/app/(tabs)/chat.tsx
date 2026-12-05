@@ -11,33 +11,29 @@ import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { MessageSquare, Clock, MapPin, ChevronRight } from "lucide-react-native";
 import { COLORS } from "../../src/constants/theme";
-import { CAMPUS_HUBS } from "@skillx/shared-contracts";
+import { SessionBooking, UserProfile } from "@skillx/shared-contracts";
 import { mobileApiClient } from "../../src/services/mobileApiClient";
 import { useMobileAuth } from "../../src/hooks/useMobileAuth";
 
-interface ChatSession {
-  id: string;
-  learnerId: string;
-  learnerName: string;
-  tutorId: string;
-  tutorName: string;
-  skill: string;
-  campusHub: string;
-  status: string;
-  scheduledTime: string;
+function getPeerId(peer: string | UserProfile): string {
+  return typeof peer === "string" ? peer : peer._id;
+}
+
+function getPeerName(peer: string | UserProfile, fallback: string): string {
+  return typeof peer === "string" ? fallback : peer.name || fallback;
 }
 
 export default function ChatListScreen() {
   const router = useRouter();
   const { user } = useMobileAuth();
 
-  const { data: sessions = [], isLoading, refetch } = useQuery<ChatSession[]>({
+  const { data: sessions = [], isLoading, refetch } = useQuery<SessionBooking[]>({
     queryKey: ["chat-sessions"],
     queryFn: async () => {
       const res = await mobileApiClient.get("/bookings", {
         params: { role: "all" },
       });
-      return (res.data.data || []).filter((s: ChatSession) =>
+      return (res.data.data || []).filter((s: SessionBooking) =>
         ["accepted", "in_progress"].includes(s.status)
       );
     },
@@ -52,7 +48,7 @@ export default function ChatListScreen() {
       ) : (
         <FlatList
           data={sessions}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => item._id}
           contentContainerStyle={styles.listContent}
           onRefresh={refetch}
           refreshing={isLoading}
@@ -66,14 +62,15 @@ export default function ChatListScreen() {
             </View>
           }
           renderItem={({ item }) => {
-            const isLearner = user?.id === item.learnerId;
-            const peerName = isLearner ? item.tutorName : item.learnerName;
-            const hubInfo = CAMPUS_HUBS[item.campusHub as keyof typeof CAMPUS_HUBS];
+            const isLearner = user?._id === getPeerId(item.learner);
+            const peerName = isLearner
+              ? getPeerName(item.tutor, "Tutor")
+              : getPeerName(item.learner, "Learner");
 
             return (
               <TouchableOpacity
                 style={styles.chatCard}
-                onPress={() => router.push(`/chat/${item.id}`)}
+                onPress={() => router.push(`/chat/${item._id}`)}
               >
                 <View style={styles.avatar}>
                   <Text style={styles.avatarText}>
@@ -99,7 +96,7 @@ export default function ChatListScreen() {
 
                   <View style={styles.metaRow}>
                     <MapPin size={12} color={COLORS.teal} />
-                    <Text style={styles.metaText}>{hubInfo?.name || item.campusHub}</Text>
+                    <Text style={styles.metaText}>{item.campusHub}</Text>
                   </View>
                 </View>
 

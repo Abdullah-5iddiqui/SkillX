@@ -1,20 +1,42 @@
+export const COLORS = {
+  navy: "#1A365D",
+  navyLight: "#2B4C7E",
+  teal: "#0D9488",
+  tealLight: "#CCFBF1",
+  gold: "#B45309",
+  goldLight: "#FEF3C7",
+  slate50: "#F8FAFC",
+  slate100: "#F1F5F9",
+  slate200: "#E2E8F0",
+  slate300: "#CBD5E1",
+  slate400: "#94A3B8",
+  slate500: "#64748B",
+  slate600: "#475569",
+  slate700: "#334155",
+  slate800: "#1E293B",
+  slate900: "#0F172A",
+  success: "#10B981",
+  danger: "#EF4444",
+  warning: "#F59E0B"
+} as const;
+
 export const Theme = {
   colors: {
-    primary: "#1A365D", // Sukkur IBA Navy
-    primaryLight: "#2B4C7E",
-    accent: "#0D9488", // Teal
-    accentLight: "#CCFBF1",
-    gold: "#B45309", // Token Gold
-    goldLight: "#FEF3C7",
-    background: "#F8FAFC",
+    primary: COLORS.navy,
+    primaryLight: COLORS.navyLight,
+    accent: COLORS.teal,
+    accentLight: COLORS.tealLight,
+    gold: COLORS.gold,
+    goldLight: COLORS.goldLight,
+    background: COLORS.slate50,
     card: "#FFFFFF",
-    text: "#1E293B",
-    textLight: "#475569",
-    muted: "#64748B",
-    border: "#E2E8F0",
-    success: "#10B981",
-    danger: "#EF4444",
-    warning: "#F59E0B"
+    text: COLORS.slate800,
+    textLight: COLORS.slate600,
+    muted: COLORS.slate500,
+    border: COLORS.slate200,
+    success: COLORS.success,
+    danger: COLORS.danger,
+    warning: COLORS.warning
   },
   spacing: {
     xs: 4,

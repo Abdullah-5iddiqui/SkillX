@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Compass, Calendar, Coins, User } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -9,12 +10,15 @@ export function MobileNav() {
   const pathname = usePathname();
   const { isAuthenticated } = useAuth();
 
-  if (pathname === "/auth" || !isAuthenticated) return null;
+  if (pathname === "/auth") return null;
 
   const navItems = [
     { label: "Explore", href: "/explore", icon: Compass, active: pathname === "/explore" || pathname === "/" },
     { label: "Bookings", href: "/bookings", icon: Calendar, active: pathname?.startsWith("/bookings") },
     { label: "Wallet", href: "/wallet", icon: Coins, active: pathname === "/wallet" },
+    ...(isAuthenticated
+      ? [{ label: "Profile", href: "/profile", icon: User, active: pathname === "/profile" }]
+      : [])
   ];
 
   return (
@@ -23,7 +27,7 @@ export function MobileNav() {
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
-            <a
+            <Link
               key={item.href}
               href={item.href}
               className={`flex flex-col items-center justify-center w-full py-1 px-2 rounded-xl transition-all ${
@@ -42,7 +46,7 @@ export function MobileNav() {
               <span className="text-[11px] leading-tight tracking-tight mt-0.5">
                 {item.label}
               </span>
-            </a>
+            </Link>
           );
         })}
       </div>

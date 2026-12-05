@@ -60,41 +60,57 @@ export async function createReview(
     throw new ReviewValidationError("Reviewer not found");
   }
 
-  const reviewDoc = await Review.create({
-    session: session._id,
-    reviewer: reviewerId,
-    reviewee: revieweeId,
-    rating: input.rating,
-    feedback: input.feedback,
-    tags: input.tags || []
-  });
+  const dbSession = await mongoose.startSession();
+  dbSession.startTransaction();
 
-  // System Invariant 4: Atomic Rating Aggregation
-  // newRating = ((oldRating * oldReviewCount) + incomingRating) / (oldReviewCount + 1)
-  const reviewee = await User.findById(revieweeId);
-  if (reviewee) {
-    const oldRating = reviewee.rating || 5.0;
-    const oldCount = reviewee.reviewCount || 0;
-    const newCount = oldCount + 1;
-    const rawNewRating = (oldRating * oldCount + input.rating) / newCount;
-    const newRating = Number(rawNewRating.toFixed(2));
+  try {
+    const [reviewDoc] = await Review.create(
+      [
+        {
+          session: session._id,
+          reviewer: reviewerId,
+          reviewee: revieweeId,
+          rating: input.rating,
+          feedback: input.feedback,
+          tags: input.tags || []
+        }
+      ],
+      { session: dbSession }
+    );
 
-    reviewee.rating = newRating;
-    reviewee.reviewCount = newCount;
-    await reviewee.save();
+    // System Invariant 4: Atomic Rating Aggregation inside transaction
+    const reviewee = await User.findById(revieweeId).session(dbSession);
+    if (reviewee) {
+      const oldRating = reviewee.rating || 5.0;
+      const oldCount = reviewee.reviewCount || 0;
+      const newCount = oldCount + 1;
+      const rawNewRating = (oldRating * oldCount + input.rating) / newCount;
+      const newRating = Number(rawNewRating.toFixed(2));
+
+      reviewee.rating = newRating;
+      reviewee.reviewCount = newCount;
+      await reviewee.save({ session: dbSession });
+    }
+
+    await dbSession.commitTransaction();
+
+    return {
+      id: reviewDoc._id.toString(),
+      sessionId: input.sessionId,
+      reviewerId,
+      reviewerName: reviewerUser.name,
+      revieweeId,
+      rating: reviewDoc.rating,
+      feedback: reviewDoc.feedback,
+      tags: reviewDoc.tags,
+      createdAt: reviewDoc.createdAt.toISOString()
+    };
+  } catch (error) {
+    await dbSession.abortTransaction();
+    throw error;
+  } finally {
+    await dbSession.endSession();
   }
-
-  return {
-    id: reviewDoc._id.toString(),
-    sessionId: input.sessionId,
-    reviewerId,
-    reviewerName: reviewerUser.name,
-    revieweeId,
-    rating: reviewDoc.rating,
-    feedback: reviewDoc.feedback,
-    tags: reviewDoc.tags,
-    createdAt: reviewDoc.createdAt.toISOString()
-  };
 }
 
 export async function getUserReviews(

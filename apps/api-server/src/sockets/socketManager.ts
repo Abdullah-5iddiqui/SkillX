@@ -22,9 +22,11 @@ declare module "socket.io" {
 let ioInstance: Server | null = null;
 
 export function initializeSockets(httpServer: HttpServer): Server {
+  const corsOrigin =
+    env.CORS_ORIGIN === "*" ? "*" : env.CORS_ORIGIN.split(",").map((s) => s.trim());
   const io = new Server(httpServer, {
     cors: {
-      origin: "*",
+      origin: corsOrigin,
       methods: ["GET", "POST"]
     }
   });
@@ -161,7 +163,7 @@ export function initializeSockets(httpServer: HttpServer): Server {
 
     // Typing Event
     socket.on("typing", (payload: { sessionId: string; isTyping: boolean }) => {
-      if (payload?.sessionId) {
+      if (payload?.sessionId && socket.rooms.has(`session_${payload.sessionId}`)) {
         socket.to(`session_${payload.sessionId}`).emit("typing", {
           userId: user.id,
           userName: user.name,

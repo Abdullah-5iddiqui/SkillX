@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   Coins,
   Lock,
@@ -15,8 +16,23 @@ import { useWallet } from "@/hooks/useWallet";
 import { useAuth } from "@/hooks/useAuth";
 
 export default function WalletPage() {
-  const { user } = useAuth();
-  const { data: wallet, isLoading, refetch, isFetching } = useWallet();
+  const router = useRouter();
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const { data: wallet, isLoading, isError, refetch, isFetching } = useWallet();
+
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      router.replace("/auth");
+    }
+  }, [authLoading, isAuthenticated, router]);
+
+  if (authLoading || !isAuthenticated) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-12">
+        <div className="h-48 bg-slate-200/60 rounded-3xl animate-pulse" />
+      </div>
+    );
+  }
 
   const tokenBalance = wallet ? wallet.tokenBalance : user?.tokenBalance ?? 0;
   const escrowBalance = wallet ? wallet.escrowBalance : user?.escrowBalance ?? 0;
@@ -132,6 +148,16 @@ export default function WalletPage() {
             {[1, 2, 3].map((i) => (
               <div key={i} className="h-14 bg-slate-100 rounded-2xl animate-pulse" />
             ))}
+          </div>
+        ) : isError ? (
+          <div className="p-6 text-center bg-rose-50 border border-rose-200 rounded-2xl space-y-2">
+            <p className="text-xs font-bold text-rose-800">Failed to load wallet ledger.</p>
+            <button
+              onClick={() => refetch()}
+              className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition"
+            >
+              Retry
+            </button>
           </div>
         ) : transactions.length > 0 ? (
           <div className="divide-y divide-slate-100">

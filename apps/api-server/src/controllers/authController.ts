@@ -1,4 +1,6 @@
 import { Request, Response } from "express";
+import crypto from "crypto";
+import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
 import {
   RequestOtpInput,
@@ -7,6 +9,7 @@ import {
   AuthResponse
 } from "@skillx/shared-contracts";
 import { User, IUser } from "../models/User";
+import { Transaction } from "../models/Transaction";
 import {
   generateAndSendOtp,
   verifyOtp,
@@ -73,15 +76,51 @@ export async function verifyOtpHandler(req: Request, res: Response): Promise<voi
     let user = await User.findOne({ email: normalizedEmail });
 
     if (!user) {
-      isNewUser = true;
-      user = await User.create({
-        email: normalizedEmail,
-        name: verification.name || normalizedEmail.split("@")[0],
-        department: verification.department || "CS",
-        isVerified: true,
-        tokenBalance: 5, // System Invariant: Cold-Start Promo Economics
-        escrowBalance: 0
-      });
+      const dbSession = await mongoose.startSession();
+      dbSession.startTransaction();
+      try {
+        const [createdUser] = await User.create(
+          [
+            {
+              email: normalizedEmail,
+              name: verification.name || normalizedEmail.split("@")[0],
+              department: verification.department || "CS",
+              isVerified: true,
+              tokenBalance: 5, // System Invariant: Cold-Start Promo Economics
+              escrowBalance: 0
+            }
+          ],
+          { session: dbSession }
+        );
+
+        await Transaction.create(
+          [
+            {
+              transactionId: `TXN-PROMO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+              type: "promo_credit",
+              amount: 5,
+              toUser: createdUser._id,
+              status: "completed",
+              description: "Cold-start student verification promo grant (5 Tokens)"
+            }
+          ],
+          { session: dbSession }
+        );
+
+        await dbSession.commitTransaction();
+        user = createdUser;
+        isNewUser = true;
+      } catch (txErr: any) {
+        await dbSession.abortTransaction();
+        if (txErr?.code === 11000) {
+          user = await User.findOne({ email: normalizedEmail });
+          if (!user) throw txErr;
+        } else {
+          throw txErr;
+        }
+      } finally {
+        await dbSession.endSession();
+      }
     } else if (!user.isVerified) {
       user.isVerified = true;
       await user.save();

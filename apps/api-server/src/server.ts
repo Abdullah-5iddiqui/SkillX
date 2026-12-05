@@ -14,9 +14,16 @@ import { initializeSockets } from "./sockets/socketManager";
 
 export const app = express();
 
+// Trust reverse proxy (Render/Railway/Nginx) so rate limiting uses real client IP
+app.set("trust proxy", 1);
+
 // Security and standard middlewares
 app.use(helmet());
-app.use(cors());
+app.use(
+  cors({
+    origin: env.CORS_ORIGIN === "*" ? "*" : env.CORS_ORIGIN.split(",").map((s) => s.trim())
+  })
+);
 app.use(express.json());
 
 // Healthcheck

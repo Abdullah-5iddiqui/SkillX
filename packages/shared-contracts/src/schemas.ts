@@ -103,3 +103,24 @@ export const VerifyQrPayloadSchema = z.object({
   timestamp: z.number().int().positive(),
   hash: z.string().min(16, "Invalid QR signature")
 });
+
+export const TransactionTypeSchema = z.enum([
+  "promo_credit",
+  "escrow_lock",
+  "escrow_release",
+  "escrow_refund"
+]);
+
+export const TransactionStatusSchema = z.enum([
+  "pending",
+  "completed",
+  "failed"
+]);
+
+export const ObjectIdParamSchema = z.object({
+  id: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid ID format")
+});
+
+export const SessionIdParamSchema = z.object({
+  sessionId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid session ID format")
+});

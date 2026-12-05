@@ -15,7 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { Send, MapPin, ShieldAlert } from "lucide-react-native";
 import { COLORS } from "../../src/constants/theme";
-import { CAMPUS_HUBS, ChatMessage } from "@skillx/shared-contracts";
+import { ChatMessage, SessionBooking } from "@skillx/shared-contracts";
 import { mobileApiClient } from "../../src/services/mobileApiClient";
 import { useMobileAuth } from "../../src/hooks/useMobileAuth";
 import { useMobileSocket } from "../../src/hooks/useMobileSocket";
@@ -27,11 +27,11 @@ export default function SessionChatScreen() {
   const flatListRef = useRef<FlatList>(null);
 
   // Fetch session meta
-  const { data: session } = useQuery({
+  const { data: session } = useQuery<SessionBooking>({
     queryKey: ["booking", sessionId],
     queryFn: async () => {
       const res = await mobileApiClient.get(`/bookings/${sessionId}`);
-      return res.data.data;
+      return res.data.data || res.data;
     },
     enabled: !!sessionId,
   });
@@ -39,21 +39,36 @@ export default function SessionChatScreen() {
   // Socket setup
   const {
     messages,
+    setMessages,
     sendMessage,
     typingUser,
     sendTyping,
-    isConnected,
   } = useMobileSocket(sessionId || "");
 
+  // Fetch initial chat history
+  useEffect(() => {
+    if (!sessionId) return;
+    mobileApiClient
+      .get(`/sessions/${sessionId}/messages`)
+      .then((res) => {
+        const history: ChatMessage[] = res.data?.data || [];
+        if (history.length > 0) {
+          setMessages((prev) => {
+            const seen = new Set(prev.map((m) => m.id));
+            return [...history.filter((m) => !seen.has(m.id)), ...prev];
+          });
+        }
+      })
+      .catch(() => {});
+  }, [sessionId, setMessages]);
+
   const handleSend = async () => {
-    if (!inputText.trim()) return;
+    if (!inputText.trim() || !sessionId) return;
     const text = inputText.trim();
     setInputText("");
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    sendMessage(text);
+    sendMessage(sessionId, text);
   };
-
-  const hubInfo = session ? CAMPUS_HUBS[session.campusHub as keyof typeof CAMPUS_HUBS] : null;
 
   return (
     <KeyboardAvoidingView
@@ -66,7 +81,7 @@ export default function SessionChatScreen() {
         <MapPin size={16} color={COLORS.navy} />
         <View style={styles.hubBannerTextWrapper}>
           <Text style={styles.hubBannerTitle}>
-            Meeting Location: {hubInfo?.name || session?.campusHub || "IBA Meeting Hub"}
+            Meeting Location: {session?.campusHub || "IBA Meeting Hub"}
           </Text>
           <Text style={styles.hubBannerSub}>
             Physical handshake required via QR code to release escrowed tokens.
@@ -89,7 +104,7 @@ export default function SessionChatScreen() {
           </View>
         }
         renderItem={({ item }) => {
-          const isMe = item.senderId === user?.id;
+          const isMe = item.senderId === user?._id;
           return (
             <View
               style={[
@@ -137,7 +152,7 @@ export default function SessionChatScreen() {
           value={inputText}
           onChangeText={(text) => {
             setInputText(text);
-            sendTyping();
+            if (sessionId) sendTyping(sessionId);
           }}
           multiline
           maxLength={1000}

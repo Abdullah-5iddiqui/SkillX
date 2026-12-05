@@ -11,15 +11,20 @@ import {
   ScrollView,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { GraduationCap, Mail, KeyRound, ArrowRight, ArrowLeft } from "lucide-react-native";
+import { GraduationCap, Mail, KeyRound, ArrowRight, ArrowLeft, User } from "lucide-react-native";
+import { Department, DepartmentSchema, SukkurIbaEmailRegex } from "@skillx/shared-contracts";
 import { COLORS } from "../../src/constants/theme";
 import { useMobileAuth } from "../../src/hooks/useMobileAuth";
 
+const DEPARTMENTS = DepartmentSchema.options;
+
 export default function LoginScreen() {
   const router = useRouter();
-  const { requestOtp, verifyOtp, user, isLoading } = useMobileAuth();
+  const { requestOtp, verifyOtp, user } = useMobileAuth();
 
   const [step, setStep] = useState<"email" | "otp">("email");
+  const [name, setName] = useState("");
+  const [department, setDepartment] = useState<Department>("CS");
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
@@ -50,7 +55,7 @@ export default function LoginScreen() {
       setEmailError("Institutional email is required");
       return false;
     }
-    if (!val.trim().toLowerCase().endsWith("@iba-suk.edu.pk")) {
+    if (!SukkurIbaEmailRegex.test(val.trim().toLowerCase())) {
       setEmailError("Only @iba-suk.edu.pk institutional emails are permitted");
       return false;
     }
@@ -60,10 +65,14 @@ export default function LoginScreen() {
 
   const handleSendOtp = async () => {
     if (!validateEmail(email)) return;
+    if (name.trim().length < 2) {
+      setErrorMsg("Please enter your full student name (at least 2 characters).");
+      return;
+    }
     setIsSubmitting(true);
     setErrorMsg("");
     try {
-      await requestOtp(email.trim().toLowerCase());
+      await requestOtp(email.trim().toLowerCase(), name.trim(), department);
       setStep("otp");
       setCooldown(60);
     } catch (err: any) {
@@ -137,6 +146,55 @@ export default function LoginScreen() {
 
           {step === "email" ? (
             <View>
+              <Text style={styles.label}>Full Student Name</Text>
+              <View style={[styles.inputContainer, { marginBottom: 14 }]}>
+                <User size={20} color={COLORS.slate400} style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="e.g. Meer Ansari"
+                  placeholderTextColor={COLORS.slate400}
+                  value={name}
+                  onChangeText={setName}
+                  editable={!isSubmitting}
+                />
+              </View>
+
+              <Text style={styles.label}>Academic Department</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ marginBottom: 14 }}
+              >
+                {DEPARTMENTS.map((dept) => {
+                  const selected = department === dept;
+                  return (
+                    <TouchableOpacity
+                      key={dept}
+                      onPress={() => setDepartment(dept)}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 7,
+                        borderRadius: 999,
+                        marginRight: 8,
+                        borderWidth: 1,
+                        borderColor: selected ? COLORS.navy : COLORS.slate200,
+                        backgroundColor: selected ? COLORS.navy : COLORS.slate50
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: "600",
+                          color: selected ? "#FFFFFF" : COLORS.slate700
+                        }}
+                      >
+                        {dept}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
               <Text style={styles.label}>Campus Email Address</Text>
               <View style={[styles.inputContainer, emailError ? styles.inputError : null]}>
                 <Mail size={20} color={COLORS.slate400} style={styles.inputIcon} />

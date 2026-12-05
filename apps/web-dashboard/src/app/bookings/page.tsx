@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { SessionBooking } from "@skillx/shared-contracts";
 import {
   Calendar,
@@ -23,19 +24,42 @@ import { HandshakeModal } from "@/components/HandshakeModal";
 import { ReviewModal } from "@/components/ReviewModal";
 
 export default function BookingsPage() {
-  const { user } = useAuth();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { user, isAuthenticated, isLoading: authLoading, refreshUser } = useAuth();
   const [tab, setTab] = useState<"active" | "history">("active");
   const [handshakeSessionId, setHandshakeSessionId] = useState<string | null>(null);
   const [reviewSession, setReviewSession] = useState<{ id: string; peerName: string } | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-  const { data: bookingsData, isLoading, refetch } = useQuery<{ data: SessionBooking[] }>({
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      router.replace("/auth");
+    }
+  }, [authLoading, isAuthenticated, router]);
+
+  const { data: bookingsData, isLoading, isError, refetch } = useQuery<{ data: SessionBooking[] }>({
     queryKey: ["userBookings"],
+    enabled: isAuthenticated,
     queryFn: async () => {
       const res = await apiClient.get("/bookings?limit=50");
       return res.data;
     }
   });
+
+  const refreshAll = () => {
+    refetch();
+    queryClient.invalidateQueries({ queryKey: ["walletSummary"] });
+    refreshUser();
+  };
+
+  if (authLoading || !isAuthenticated) {
+    return (
+      <div className="max-w-5xl mx-auto px-4 py-12">
+        <div className="h-48 bg-slate-200/60 rounded-3xl animate-pulse" />
+      </div>
+    );
+  }
 
   const allBookings = bookingsData?.data || [];
 
@@ -52,7 +76,7 @@ export default function BookingsPage() {
     try {
       await apiClient.patch(`/bookings/${sessionId}/status`, { action: "accept" });
       setActionSuccess("Session accepted! Physical handshake PIN generated for learner.");
-      refetch();
+      refreshAll();
     } catch (err: any) {
       alert(err.response?.data?.message || "Failed to accept session");
     }
@@ -66,7 +90,7 @@ export default function BookingsPage() {
         reason: reason || "Unavailable at requested time"
       });
       setActionSuccess("Session rejected and learner refunded 100%.");
-      refetch();
+      refreshAll();
     } catch (err: any) {
       alert(err.response?.data?.message || "Failed to reject session");
     }
@@ -80,7 +104,7 @@ export default function BookingsPage() {
         reason: "Cancelled by student"
       });
       setActionSuccess("Session cancelled and tokens refunded.");
-      refetch();
+      refreshAll();
     } catch (err: any) {
       alert(err.response?.data?.message || "Failed to cancel session");
     }
@@ -143,6 +167,16 @@ export default function BookingsPage() {
           {[1, 2, 3].map((i) => (
             <div key={i} className="h-44 bg-slate-200/60 rounded-3xl animate-pulse" />
           ))}
+        </div>
+      ) : isError ? (
+        <div className="bg-rose-50 border border-rose-200 rounded-3xl p-8 text-center space-y-2">
+          <p className="text-sm font-bold text-rose-900">Unable to load bookings</p>
+          <button
+            onClick={() => refetch()}
+            className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition"
+          >
+            Retry
+          </button>
         </div>
       ) : displayedBookings.length > 0 ? (
         <div className="space-y-4">
@@ -349,8 +383,8 @@ export default function BookingsPage() {
         isOpen={Boolean(handshakeSessionId)}
         onClose={() => setHandshakeSessionId(null)}
         onSuccess={() => {
-          setActionSuccess("Physical Handshake Verified! 1 Token released to your wallet.");
-          refetch();
+          setActionSuccess("Physical Handshake Verified! Escrowed tokens released to your wallet.");
+          refreshAll();
         }}
       />
 
@@ -362,7 +396,7 @@ export default function BookingsPage() {
         onClose={() => setReviewSession(null)}
         onSuccess={() => {
           setActionSuccess("Peer review submitted! Thank you for strengthening the SkillX network.");
-          refetch();
+          refreshAll();
         }}
       />
     </div>

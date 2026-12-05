@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Department, DepartmentSchema, SukkurIbaEmailRegex } from "@skillx/shared-contracts";
 import { Mail, User, GraduationCap, ShieldCheck, ArrowRight, ArrowLeft, RefreshCw, AlertCircle, Coins } from "lucide-react";
@@ -187,6 +188,16 @@ export default function AuthPage() {
                 {isLoading ? "Sending Passcode..." : "Request 6-Digit OTP"}
                 <ArrowRight className="w-4 h-4" />
               </button>
+
+              <div className="pt-2 text-center">
+                <Link
+                  href="/explore"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-iba-navy transition"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Back to Explore
+                </Link>
+              </div>
             </form>
           ) : (
             /* Step 2: 6-Digit OTP Code */

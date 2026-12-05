@@ -25,7 +25,7 @@ export async function generateAndSendOtp(
   email: string,
   name: string,
   department?: Department
-): Promise<string> {
+): Promise<void> {
   const normalizedEmail = email.toLowerCase().trim();
 
   // Rate limiting: check if token was created within the last 60 seconds
@@ -58,8 +58,6 @@ export async function generateAndSendOtp(
 
   // Dispatch email
   await sendOtpEmail({ email: normalizedEmail, name, otp: plainOtp });
-
-  return plainOtp;
 }
 
 export interface VerifyOtpResult {
@@ -95,14 +93,19 @@ export async function verifyOtp(email: string, plainOtp: string): Promise<Verify
     crypto.timingSafeEqual(hashBuffer, storedBuffer);
 
   if (!isMatch) {
-    tokenDoc.attempts += 1;
-    await tokenDoc.save();
-    const remaining = 5 - tokenDoc.attempts;
-    throw new OtpVerificationError(
-      remaining > 0
-        ? `Invalid OTP. ${remaining} attempts remaining.`
-        : "Invalid OTP. Maximum verification attempts reached."
+    const updatedToken = await OtpToken.findOneAndUpdate(
+      { _id: tokenDoc._id, attempts: { $lt: 5 } },
+      { $inc: { attempts: 1 } },
+      { new: true }
     );
+
+    if (!updatedToken || updatedToken.attempts >= 5) {
+      await OtpToken.deleteOne({ _id: tokenDoc._id });
+      throw new OtpVerificationError("Invalid OTP. Maximum verification attempts reached.");
+    }
+
+    const remaining = 5 - updatedToken.attempts;
+    throw new OtpVerificationError(`Invalid OTP. ${remaining} attempts remaining.`);
   }
 
   const result: VerifyOtpResult = {

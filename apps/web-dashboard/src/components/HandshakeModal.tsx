@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { X, KeyRound, AlertCircle, CheckCircle, ShieldCheck } from "lucide-react";
 import { apiClient } from "@/lib/apiClient";
 
@@ -15,6 +15,13 @@ export function HandshakeModal({ sessionId, isOpen, onClose, onSuccess }: Handsh
   const [pin, setPin] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setPin("");
+      setError(null);
+    }
+  }, [isOpen, sessionId]);
 
   if (!isOpen) return null;
 
@@ -60,6 +67,7 @@ export function HandshakeModal({ sessionId, isOpen, onClose, onSuccess }: Handsh
           </div>
           <button
             onClick={onClose}
+            aria-label="Close handshake modal"
             className="text-white/80 hover:text-white p-1 rounded-full hover:bg-white/10 transition"
           >
             <X className="w-5 h-5" />

@@ -231,13 +231,13 @@ export async function generateQrPayload(userId: string, sessionId: string): Prom
     throw new UnauthorizedBookingActionError("Only the learner can generate the session handshake QR payload.");
   }
 
-  if (session.status !== "accepted") {
+  if (session.status !== "accepted" && session.status !== "in_progress") {
     throw new BookingValidationError(`Cannot generate QR payload for session in '${session.status}' status.`);
   }
 
   const timestamp = Date.now();
   const hash = crypto
-    .createHmac("sha256", env.JWT_SECRET)
+    .createHmac("sha256", env.QR_HMAC_SECRET)
     .update(`${sessionId}:${userId}:${timestamp}`)
     .digest("hex");
 
@@ -258,8 +258,14 @@ export async function verifyQrHandshake(
     throw new BookingValidationError("Session ID in QR payload does not match target session.");
   }
 
+  const QR_TTL_MS = 5 * 60 * 1000;
+  const age = Date.now() - payload.timestamp;
+  if (age > QR_TTL_MS || age < -60_000) {
+    throw new BookingValidationError("QR handshake code has expired. Please ask the learner to refresh the QR code.");
+  }
+
   const expectedHash = crypto
-    .createHmac("sha256", env.JWT_SECRET)
+    .createHmac("sha256", env.QR_HMAC_SECRET)
     .update(`${payload.sessionId}:${payload.learnerId}:${payload.timestamp}`)
     .digest("hex");
 
@@ -290,7 +296,7 @@ export async function verifyQrHandshake(
       throw new BookingValidationError("Learner ID in QR payload does not match booked learner.");
     }
 
-    if (booking.status !== "accepted") {
+    if (booking.status !== "accepted" && booking.status !== "in_progress") {
       throw new BookingValidationError(`Cannot complete session in '${booking.status}' status.`);
     }
 

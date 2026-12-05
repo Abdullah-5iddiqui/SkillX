@@ -9,14 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { SkillCard } from "@/components/SkillCard";
 import { BookingDrawer } from "@/components/BookingDrawer";
 
-const departments: ("All" | Department)[] = [
-  "All",
-  "CS",
-  "BBA",
-  "EE",
-  "Mathematics",
-  "Accounting & Finance"
-];
+const departments: ("All" | Department)[] = ["All", ...DepartmentSchema.options];
 
 export default function ExplorePage() {
   const { user } = useAuth();
@@ -35,7 +28,7 @@ export default function ExplorePage() {
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
-  const { data: searchResult, isLoading, refetch } = useQuery<PaginatedResult<UserProfile>>({
+  const { data: searchResult, isLoading, isError, refetch } = useQuery<PaginatedResult<UserProfile>>({
     queryKey: ["usersSearch", debouncedQuery, selectedDept, activeType],
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -127,7 +120,7 @@ export default function ExplorePage() {
         </div>
 
         {/* Department Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <span className="text-slate-400 font-bold uppercase tracking-wider text-[10px] mr-1 flex items-center gap-1 shrink-0">
             <Filter className="w-3 h-3" />
             Dept:
@@ -164,6 +157,17 @@ export default function ExplorePage() {
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <div key={i} className="h-64 bg-slate-200/60 rounded-2xl animate-pulse" />
             ))}
+          </div>
+        ) : isError ? (
+          <div className="bg-rose-50 border border-rose-200 rounded-3xl p-8 text-center max-w-md mx-auto my-8 space-y-3">
+            <p className="text-sm font-bold text-rose-900">Unable to load peer directory</p>
+            <p className="text-xs text-rose-700">Please check that the SkillX API server is running and try again.</p>
+            <button
+              onClick={() => refetch()}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition"
+            >
+              Retry
+            </button>
           </div>
         ) : students.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
