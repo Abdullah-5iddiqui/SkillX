@@ -9,12 +9,12 @@ export const metadata: Metadata = {
   description: "Hyper-local peer-to-peer intra-university skill exchange engine at Sukkur IBA University.",
   manifest: "/manifest.json",
   icons: {
-    icon: "/favicon.ico",
+    icon: "/logo.png",
   }
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1A365D",
+  themeColor: "#122838",
   width: "device-width",
   initialScale: 1
 };
@@ -26,7 +26,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-slate-50 text-slate-900 flex flex-col antialiased">
+      <body className="min-h-screen bg-[#F6F1EB] text-[#122838] flex flex-col antialiased">
         <Providers>
           <Navbar />
           <main className="flex-1 pb-16 md:pb-8">{children}</main>

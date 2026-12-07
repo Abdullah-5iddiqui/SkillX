@@ -24,15 +24,17 @@ export function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand Logo */}
         <div className="flex items-center space-x-3">
-          <Link href="/explore" className="flex items-center space-x-2 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-accent to-teal-400 flex items-center justify-center font-black text-xl text-white shadow-inner group-hover:scale-105 transition-transform">
-              SX
-            </div>
+          <Link href="/explore" className="flex items-center space-x-2.5 group">
+            <img
+              src="/logo.png"
+              alt="SkillX Logo"
+              className="w-10 h-10 rounded-xl shadow-inner object-cover border border-[#E4D1AF]/30 group-hover:scale-105 transition-transform"
+            />
             <div>
               <span className="font-extrabold text-xl tracking-tight text-white flex items-center gap-1">
-                Skill<span className="text-teal-400">X</span>
+                Skill<span className="text-[#E4D1AF]">X</span>
               </span>
-              <span className="hidden sm:block text-[10px] text-teal-200/80 uppercase tracking-widest font-semibold">
+              <span className="hidden sm:block text-[10px] text-[#EDD8BD]/80 uppercase tracking-widest font-semibold">
                 Sukkur IBA University
               </span>
             </div>

@@ -9,9 +9,10 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Image,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { GraduationCap, Mail, KeyRound, ArrowRight, ArrowLeft, User } from "lucide-react-native";
+import { Mail, KeyRound, ArrowRight, ArrowLeft, User } from "lucide-react-native";
 import { Department, DepartmentSchema, SukkurIbaEmailRegex } from "@skillx/shared-contracts";
 import { COLORS } from "../../src/constants/theme";
 import { useMobileAuth } from "../../src/hooks/useMobileAuth";
@@ -127,7 +128,11 @@ export default function LoginScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.logoBadge}>
-            <GraduationCap size={40} color={COLORS.teal} />
+            <Image
+              source={require("../../assets/logo.png")}
+              style={{ width: 84, height: 84, borderRadius: 20 }}
+              resizeMode="cover"
+            />
           </View>
           <Text style={styles.appTitle}>SkillX</Text>
           <Text style={styles.appSubtitle}>Sukkur IBA Peer Skill Exchange</Text>
@@ -151,7 +156,7 @@ export default function LoginScreen() {
                 <User size={20} color={COLORS.slate400} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
-                  placeholder="e.g. Meer Ansari"
+                  placeholder="e.g. Asif Ahmed"
                   placeholderTextColor={COLORS.slate400}
                   value={name}
                   onChangeText={setName}
@@ -313,18 +318,19 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   logoBadge: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 84,
+    height: 84,
+    borderRadius: 20,
     backgroundColor: COLORS.navy,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 16,
+    overflow: "hidden",
     shadowColor: COLORS.navy,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.25,
     shadowRadius: 8,
-    elevation: 4,
+    elevation: 5,
   },
   appTitle: {
     fontSize: 28,
@@ -339,8 +345,8 @@ const styles = StyleSheet.create({
   },
   campusTag: {
     marginTop: 12,
-    backgroundColor: "#EFF6FF",
-    borderColor: "#BFDBFE",
+    backgroundColor: COLORS.sand,
+    borderColor: COLORS.beige,
     borderWidth: 1,
     paddingHorizontal: 10,
     paddingVertical: 4,

@@ -96,13 +96,15 @@ export default function AuthPage() {
     <div className="min-h-screen bg-gradient-to-b from-slate-100 to-slate-200 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden">
         {/* Banner Header */}
-        <div className="bg-gradient-to-tr from-iba-navy to-iba-light p-8 text-white text-center relative overflow-hidden">
+        <div className="bg-gradient-to-tr from-[#122838] to-[#173A52] p-8 text-white text-center relative overflow-hidden">
           <div className="absolute -right-6 -bottom-6 w-32 h-32 rounded-full bg-white/5 pointer-events-none" />
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-teal-400 to-teal-600 flex items-center justify-center text-white text-2xl font-black shadow-lg mb-3">
-            SX
-          </div>
+          <img
+            src="/logo.png"
+            alt="SkillX Logo"
+            className="w-16 h-16 mx-auto rounded-2xl shadow-lg mb-3 object-cover border border-[#E4D1AF]/40"
+          />
           <h1 className="text-2xl font-extrabold tracking-tight">Welcome to SkillX</h1>
-          <p className="text-xs text-teal-200 font-medium mt-1">Sukkur IBA University Peer Skill Exchange</p>
+          <p className="text-xs text-[#EDD8BD] font-medium mt-1">Sukkur IBA University Peer Skill Exchange</p>
 
           <div className="mt-4 inline-flex items-center gap-1.5 bg-amber-400/20 border border-amber-300/40 rounded-full px-3 py-1 text-[11px] font-bold text-amber-200">
             <Coins className="w-3.5 h-3.5 text-amber-300" />
@@ -139,7 +141,7 @@ export default function AuthPage() {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Meer Ansari"
+                  placeholder="e.g. Asif Ahmed"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
                 />
               </div>

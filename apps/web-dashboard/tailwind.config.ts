@@ -10,25 +10,29 @@ const config: Config = {
     extend: {
       colors: {
         iba: {
-          navy: "#1A365D",
-          dark: "#0F172A",
-          light: "#2B4C7E",
-          teal: "#0D9488",
-          gold: "#B45309",
-          slate: "#F8FAFC"
+          navy: "#122838",
+          dark: "#122838",
+          light: "#173A52",
+          teal: "#173A52",
+          gold: "#8A6A3B",
+          beige: "#E4D1AF",
+          sand: "#EDD8BD",
+          cream: "#EBDAC5",
+          taupe: "#E9DCCF",
+          slate: "#F6F1EB"
         },
         primary: {
-          DEFAULT: "#1A365D",
-          hover: "#152c4b",
-          light: "#2B4C7E"
+          DEFAULT: "#122838",
+          hover: "#173A52",
+          light: "#173A52"
         },
         accent: {
-          DEFAULT: "#0D9488",
-          hover: "#0f766e"
+          DEFAULT: "#173A52",
+          hover: "#122838"
         },
         gold: {
-          DEFAULT: "#B45309",
-          light: "#F59E0B"
+          DEFAULT: "#E4D1AF",
+          light: "#EDD8BD"
         }
       },
       fontFamily: {

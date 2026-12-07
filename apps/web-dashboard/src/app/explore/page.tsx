@@ -47,10 +47,10 @@ export default function ExplorePage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-iba-navy via-slate-900 to-teal-900 rounded-3xl p-6 sm:p-10 text-white shadow-lg relative overflow-hidden">
+      <div className="bg-gradient-to-r from-[#122838] via-[#173A52] to-[#122838] rounded-3xl p-6 sm:p-10 text-white shadow-lg relative overflow-hidden border border-[#E4D1AF]/20">
         <div className="max-w-2xl relative z-10">
-          <div className="inline-flex items-center gap-1.5 bg-teal-400/20 border border-teal-300/30 rounded-full px-3 py-1 text-xs font-bold text-teal-200 mb-3">
-            <Sparkles className="w-3.5 h-3.5 text-teal-300" />
+          <div className="inline-flex items-center gap-1.5 bg-[#E4D1AF]/15 border border-[#E4D1AF]/35 rounded-full px-3 py-1 text-xs font-bold text-[#EDD8BD] mb-3">
+            <Sparkles className="w-3.5 h-3.5 text-[#E4D1AF]" />
             <span>Sukkur IBA Peer Skill Network</span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">

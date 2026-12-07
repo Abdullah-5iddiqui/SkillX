@@ -3,15 +3,15 @@
 @tailwind utilities;
 
 :root {
-  --primary: #1A365D;
-  --accent: #0D9488;
-  --gold: #B45309;
-  --bg-slate: #F8FAFC;
+  --primary: #122838;
+  --accent: #173A52;
+  --gold: #E4D1AF;
+  --bg-slate: #F6F1EB;
 }
 
 body {
   background-color: var(--bg-slate);
-  color: #0F172A;
+  color: #122838;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-tap-highlight-color: transparent;
 }
@@ -22,12 +22,12 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #F1F5F9;
+  background: #EBDAC5;
 }
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #C4AE94;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #8A6A3B;
 }
