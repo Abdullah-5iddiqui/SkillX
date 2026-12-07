@@ -71,7 +71,7 @@ export async function createReview(
           reviewer: reviewerId,
           reviewee: revieweeId,
           rating: input.rating,
-          feedback: input.feedback,
+          feedback: input.feedback || "",
           tags: input.tags || []
         }
       ],

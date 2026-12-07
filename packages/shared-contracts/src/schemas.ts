@@ -45,9 +45,16 @@ export const VerifyOtpSchema = z.object({
 
 export const UpdateProfileSchema = z.object({
   name: z.string().trim().min(2).max(60).optional(),
+  username: z.string().trim().min(2, "Username must be at least 2 characters").max(30).regex(/^[a-zA-Z0-9_.-]+$/, "Username can only contain letters, numbers, _, ., -").optional(),
+  avatarUrl: z.string().max(500000, "Avatar image too large").optional(),
+  department: DepartmentSchema.optional(),
   bio: z.string().trim().max(300, "Bio cannot exceed 300 characters").optional(),
-  skillsToTeach: z.array(z.string().trim().min(1)).min(1, "At least 1 skill required").max(10, "Maximum 10 skills allowed").optional(),
-  skillsToLearn: z.array(z.string().trim().min(1)).min(1, "At least 1 skill required").max(10, "Maximum 10 skills allowed").optional(),
+  skillsToTeach: z.array(z.string().trim().min(1)).max(10, "Maximum 10 skills allowed").optional(),
+  skillsToLearn: z.array(z.string().trim().min(1)).max(10, "Maximum 10 skills allowed").optional(),
+  skillExperiences: z.array(z.object({
+    skill: z.string().trim().min(1).max(60),
+    experience: z.string().trim().min(1).max(60)
+  })).max(10).optional(),
   campusHubPreference: CampusHubSchema.optional()
 });
 
@@ -88,8 +95,17 @@ export const SendMessageSchema = z.object({
 export const CreateReviewSchema = z.object({
   sessionId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid session ID format"),
   rating: z.number().int().min(1, "Minimum rating is 1 star").max(5, "Maximum rating is 5 stars"),
-  feedback: z.string().trim().min(5, "Feedback must be at least 5 characters").max(500, "Feedback cannot exceed 500 characters"),
+  feedback: z.string().trim().max(500, "Feedback cannot exceed 500 characters").optional().default(""),
   tags: z.array(z.string().trim().max(30)).max(5).optional()
+});
+
+export const CreateSkillOfferSchema = z.object({
+  skill: z.string().trim().min(2, "Skill must be at least 2 characters").max(60),
+  description: z.string().trim().max(300).optional().default(""),
+  campusHub: CampusHubSchema,
+  availableTime: z.string().trim().min(2, "Preferred time is required").max(100),
+  durationHours: z.coerce.number().int().min(1).max(3).default(1),
+  tokenCost: z.coerce.number().int().min(1).max(10).default(1)
 });
 
 export const GetMessagesQuerySchema = z.object({

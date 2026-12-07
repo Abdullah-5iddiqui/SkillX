@@ -15,7 +15,8 @@ import {
   GetMessagesQuerySchema,
   VerifyQrPayloadSchema,
   TransactionTypeSchema,
-  TransactionStatusSchema
+  TransactionStatusSchema,
+  CreateSkillOfferSchema
 } from "./schemas";
 
 export type Department = z.infer<typeof DepartmentSchema>;
@@ -32,6 +33,12 @@ export type SendMessageInput = z.infer<typeof SendMessageSchema>;
 export type CreateReviewInput = z.infer<typeof CreateReviewSchema>;
 export type GetMessagesQuery = z.infer<typeof GetMessagesQuerySchema>;
 export type VerifyQrPayloadInput = z.infer<typeof VerifyQrPayloadSchema>;
+export type CreateSkillOfferInput = z.infer<typeof CreateSkillOfferSchema>;
+
+export interface SkillExperience {
+  skill: string;
+  experience: string;
+}
 
 export type TransactionType = z.infer<typeof TransactionTypeSchema>;
 
@@ -41,10 +48,13 @@ export interface UserProfile {
   _id: string;
   email: string;
   name: string;
+  username?: string;
+  avatarUrl?: string;
   department: Department;
   bio?: string;
   skillsToTeach: string[];
   skillsToLearn: string[];
+  skillExperiences?: SkillExperience[];
   tokenBalance: number;
   escrowBalance: number;
   rating: number;
@@ -121,8 +131,21 @@ export interface PeerReview {
   reviewerName: string;
   revieweeId: string;
   rating: number;
-  feedback: string;
+  feedback?: string;
   tags?: string[];
+  createdAt: string;
+}
+
+export interface SkillOffer {
+  _id: string;
+  tutor: UserProfile;
+  skill: string;
+  description?: string;
+  campusHub: CampusHub;
+  availableTime: string;
+  durationHours: number;
+  tokenCost: number;
+  isActive: boolean;
   createdAt: string;
 }
 

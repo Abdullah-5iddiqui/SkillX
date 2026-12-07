@@ -24,9 +24,13 @@ export async function updateProfile(req: Request, res: Response): Promise<void> 
     }
 
     if (updates.name !== undefined) user.name = updates.name;
+    if (updates.username !== undefined) user.username = updates.username.toLowerCase();
+    if (updates.avatarUrl !== undefined) user.avatarUrl = updates.avatarUrl;
+    if (updates.department !== undefined) user.department = updates.department;
     if (updates.bio !== undefined) user.bio = updates.bio;
     if (updates.skillsToTeach !== undefined) user.skillsToTeach = updates.skillsToTeach;
     if (updates.skillsToLearn !== undefined) user.skillsToLearn = updates.skillsToLearn;
+    if (updates.skillExperiences !== undefined) user.skillExperiences = updates.skillExperiences;
     if (updates.campusHubPreference !== undefined) user.campusHubPreference = updates.campusHubPreference;
 
     await user.save();
@@ -36,6 +40,13 @@ export async function updateProfile(req: Request, res: Response): Promise<void> 
       user: formatUserProfile(user)
     });
   } catch (error: any) {
+    if (error?.code === 11000) {
+      res.status(409).json({
+        error: "Conflict",
+        message: "That username is already taken. Please choose another."
+      });
+      return;
+    }
     console.error("[UserController] updateProfile error:", error);
     res.status(500).json({
       error: "InternalServerError",

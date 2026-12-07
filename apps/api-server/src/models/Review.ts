@@ -39,9 +39,9 @@ const reviewSchema = new Schema<IReview>(
     },
     feedback: {
       type: String,
-      required: true,
+      required: false,
+      default: "",
       trim: true,
-      minlength: 5,
       maxlength: 500
     },
     tags: {

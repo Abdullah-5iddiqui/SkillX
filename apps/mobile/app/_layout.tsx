@@ -4,6 +4,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ThemeProvider, useAppTheme } from "../src/context/ThemeContext";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -48,30 +49,52 @@ class AppErrorBoundary extends React.Component<
   }
 }
 
+function RootNavigator() {
+  const { isDark, colors } = useAppTheme();
+
+  return (
+    <>
+      <StatusBar style={isDark ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          headerStyle: { backgroundColor: colors.headerBg },
+          headerTintColor: colors.headerText,
+        }}
+      >
+        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="(auth)/login" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="profile"
+          options={{
+            headerShown: true,
+            title: "My Profile & Skills",
+            headerBackTitle: "Back",
+          }}
+        />
+        <Stack.Screen
+          name="chat/[id]"
+          options={{
+            headerShown: true,
+            title: "Session Chat",
+            headerBackTitle: "Back",
+          }}
+        />
+      </Stack>
+    </>
+  );
+}
+
 export default function RootLayout() {
   return (
     <AppErrorBoundary>
       <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
-          <StatusBar style="dark" />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-            }}
-          >
-            <Stack.Screen name="index" options={{ headerShown: false }} />
-            <Stack.Screen name="(auth)/login" options={{ headerShown: false }} />
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen
-              name="chat/[id]"
-              options={{
-                headerShown: true,
-                title: "Session Chat",
-                headerBackTitle: "Back",
-              }}
-            />
-          </Stack>
-        </QueryClientProvider>
+        <ThemeProvider>
+          <QueryClientProvider client={queryClient}>
+            <RootNavigator />
+          </QueryClientProvider>
+        </ThemeProvider>
       </SafeAreaProvider>
     </AppErrorBoundary>
   );

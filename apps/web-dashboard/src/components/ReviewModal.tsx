@@ -44,11 +44,6 @@ export function ReviewModal({ sessionId, peerName, isOpen, onClose, onSuccess }:
     e.preventDefault();
     setError(null);
 
-    if (feedback.trim().length < 5) {
-      setError("Please write at least 5 characters of constructive feedback.");
-      return;
-    }
-
     setIsSubmitting(true);
     try {
       await apiClient.post("/reviews", {
@@ -136,15 +131,14 @@ export function ReviewModal({ sessionId, peerName, isOpen, onClose, onSuccess }:
           {/* Feedback Textarea */}
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Written Feedback
+              Written Feedback (Optional)
             </label>
             <textarea
               rows={3}
               value={feedback}
               onChange={(e) => setFeedback(e.target.value)}
-              placeholder="What made this session helpful? E.g., Great real-world examples, punctual meeting at Knowledge Center..."
+              placeholder="What made this session helpful? (Optional)"
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
-              required
             />
           </div>
 
@@ -181,7 +175,7 @@ export function ReviewModal({ sessionId, peerName, isOpen, onClose, onSuccess }:
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || feedback.trim().length < 5}
+              disabled={isSubmitting}
               className="px-6 py-2.5 rounded-xl bg-iba-navy hover:bg-primary-hover text-white text-xs font-bold shadow-md hover:shadow-lg disabled:opacity-50 transition-all"
             >
               {isSubmitting ? "Submitting..." : "Submit Review"}

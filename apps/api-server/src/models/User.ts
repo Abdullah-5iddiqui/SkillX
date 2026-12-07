@@ -4,10 +4,13 @@ import { Department, DepartmentSchema, CampusHub, CampusHubSchema } from "@skill
 export interface IUser extends Document {
   email: string;
   name: string;
+  username?: string;
+  avatarUrl?: string;
   department: Department;
   bio?: string;
   skillsToTeach: string[];
   skillsToLearn: string[];
+  skillExperiences?: { skill: string; experience: string }[];
   tokenBalance: number;
   escrowBalance: number;
   rating: number;
@@ -33,6 +36,17 @@ const userSchema = new Schema<IUser>(
       required: true,
       trim: true
     },
+    username: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      sparse: true,
+      unique: true
+    },
+    avatarUrl: {
+      type: String,
+      default: ""
+    },
     department: {
       type: String,
       required: true,
@@ -51,6 +65,15 @@ const userSchema = new Schema<IUser>(
     },
     skillsToLearn: {
       type: [String],
+      default: []
+    },
+    skillExperiences: {
+      type: [
+        {
+          skill: { type: String, required: true, trim: true },
+          experience: { type: String, required: true, trim: true }
+        }
+      ],
       default: []
     },
     tokenBalance: {

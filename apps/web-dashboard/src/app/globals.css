@@ -14,6 +14,12 @@ body {
   color: #122838;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+html.dark body {
+  background-color: #122838;
+  color: #EDD8BD;
 }
 
 /* Custom scrollbars */

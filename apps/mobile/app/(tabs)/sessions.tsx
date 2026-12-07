@@ -21,13 +21,16 @@ import {
   XCircle,
   AlertCircle,
   ShieldCheck,
+  Star,
 } from "lucide-react-native";
 import { COLORS } from "../../src/constants/theme";
 import { SessionBooking, SessionStatus, UserProfile } from "@skillx/shared-contracts";
 import { mobileApiClient } from "../../src/services/mobileApiClient";
 import { useMobileAuth } from "../../src/hooks/useMobileAuth";
+import { useAppTheme } from "../../src/context/ThemeContext";
 import { QRCodeModal } from "../../src/components/QRCodeModal";
 import { QRScannerModal } from "../../src/components/QRScannerModal";
+import { ReviewModal } from "../../src/components/ReviewModal";
 
 function getPeerId(peer: string | UserProfile): string {
   return typeof peer === "string" ? peer : peer._id;
@@ -41,12 +44,14 @@ export default function SessionsScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user } = useMobileAuth();
+  const { colors } = useAppTheme();
 
   const [activeTab, setActiveTab] = useState<"active" | "history">("active");
 
-  // QR Modals state
+  // QR & Review Modals state
   const [showQrSessionId, setShowQrSessionId] = useState<string | null>(null);
   const [scanQrSessionId, setScanQrSessionId] = useState<string | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<{ sessionId: string; peerName: string } | null>(null);
 
   const { data: sessions = [], isLoading, refetch } = useQuery<SessionBooking[]>({
     queryKey: ["bookings"],
@@ -113,9 +118,9 @@ export default function SessionsScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
       {/* Segmented Control */}
-      <View style={styles.tabContainer}>
+      <View style={[styles.tabContainer, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <TouchableOpacity
           style={[styles.tabButton, activeTab === "active" && styles.tabButtonActive]}
           onPress={() => setActiveTab("active")}
@@ -165,7 +170,7 @@ export default function SessionsScreen() {
               : getPeerName(item.learner, "Learner");
 
             return (
-              <View style={styles.sessionCard}>
+              <View style={[styles.sessionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 {/* Header */}
                 <View style={styles.cardHeader}>
                   <View>
@@ -290,11 +295,29 @@ export default function SessionsScreen() {
 
                 {/* Completed Session History */}
                 {item.status === "completed" && (
-                  <View style={styles.completedNotice}>
-                    <CheckCircle2 size={16} color="#16A34A" />
-                    <Text style={styles.completedText}>
-                      Session Completed — Tokens Released to Tutor
-                    </Text>
+                  <View style={{ gap: 8 }}>
+                    <View style={styles.completedNotice}>
+                      <CheckCircle2 size={16} color="#16A34A" />
+                      <Text style={styles.completedText}>
+                        Session Completed — Tokens Released to Tutor
+                      </Text>
+                    </View>
+                    {isLearner && (
+                      <TouchableOpacity
+                        style={[
+                          styles.btn,
+                          { backgroundColor: colors.primaryBtn, paddingVertical: 10 },
+                        ]}
+                        onPress={() =>
+                          setReviewTarget({ sessionId: item._id, peerName })
+                        }
+                      >
+                        <Star size={15} color={colors.primaryBtnText} fill={colors.primaryBtnText} />
+                        <Text style={{ color: colors.primaryBtnText, fontWeight: "700", fontSize: 13 }}>
+                          Rate Tutor & Leave Feedback
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 )}
               </View>
@@ -330,6 +353,19 @@ export default function SessionsScreen() {
           }}
         />
       )}
+
+      {/* Post-Session Review Modal (Learner) */}
+      <ReviewModal
+        visible={!!reviewTarget}
+        sessionId={reviewTarget?.sessionId || ""}
+        peerName={reviewTarget?.peerName || "Tutor"}
+        onClose={() => setReviewTarget(null)}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ["bookings"] });
+          queryClient.invalidateQueries({ queryKey: ["peers"] });
+          queryClient.invalidateQueries({ queryKey: ["skill-offers"] });
+        }}
+      />
     </View>
   );
 }

@@ -26,7 +26,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-[#F6F1EB] text-[#122838] flex flex-col antialiased">
+      <body className="min-h-screen bg-[#F6F1EB] dark:bg-[#122838] text-[#122838] dark:text-[#EDD8BD] flex flex-col antialiased transition-colors">
         <Providers>
           <Navbar />
           <main className="flex-1 pb-16 md:pb-8">{children}</main>

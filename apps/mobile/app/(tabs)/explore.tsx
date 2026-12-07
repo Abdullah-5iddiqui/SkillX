@@ -10,34 +10,71 @@ import {
   ActivityIndicator,
   Modal,
   Alert,
+  Image,
 } from "react-native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
-import { Search, Star, BookOpen, Clock, Calendar, Check } from "lucide-react-native";
-import { COLORS } from "../../src/constants/theme";
-import { CampusHub, CampusHubSchema, DepartmentSchema, UserProfile } from "@skillx/shared-contracts";
+import { Search, Star, BookOpen, Clock, MapPin, PlusCircle, Coins } from "lucide-react-native";
+import {
+  CampusHub,
+  CampusHubSchema,
+  DepartmentSchema,
+  UserProfile,
+  SkillOffer,
+} from "@skillx/shared-contracts";
 import { mobileApiClient } from "../../src/services/mobileApiClient";
 import { useMobileAuth } from "../../src/hooks/useMobileAuth";
+import { useAppTheme } from "../../src/context/ThemeContext";
 import { CampusHubPicker } from "../../src/components/CampusHubPicker";
-import { TokenBadge } from "../../src/components/TokenBadge";
+import { OfferSkillModal } from "../../src/components/OfferSkillModal";
+import { UserProfileModal } from "../../src/components/UserProfileModal";
 
 const DEPARTMENTS = ["All", ...DepartmentSchema.options];
 
 export default function ExploreScreen() {
   const queryClient = useQueryClient();
   const { user } = useMobileAuth();
+  const { colors } = useAppTheme();
 
+  const [viewMode, setViewMode] = useState<"offers" | "peers">("offers");
   const [search, setSearch] = useState("");
   const [selectedDept, setSelectedDept] = useState("All");
+
+  // Modals
+  const [offerModalOpen, setOfferModalOpen] = useState(false);
+  const [profileUser, setProfileUser] = useState<UserProfile | null>(null);
 
   // Booking Modal State
   const [selectedTutor, setSelectedTutor] = useState<UserProfile | null>(null);
   const [selectedSkill, setSelectedSkill] = useState("");
   const [selectedHub, setSelectedHub] = useState<CampusHub>(CampusHubSchema.options[0]);
   const [scheduledHoursAhead, setScheduledHoursAhead] = useState(24);
+  const [durationHours, setDurationHours] = useState(1);
 
-  // Fetch tutors/peers
-  const { data: peers = [], isLoading, refetch } = useQuery<UserProfile[]>({
+  // Fetch live skill offers
+  const {
+    data: offers = [],
+    isLoading: offersLoading,
+    refetch: refetchOffers,
+  } = useQuery<SkillOffer[]>({
+    queryKey: ["skill-offers", search, selectedDept],
+    queryFn: async () => {
+      const res = await mobileApiClient.get("/offers", {
+        params: {
+          q: search || undefined,
+          department: selectedDept !== "All" ? selectedDept : undefined,
+        },
+      });
+      return res.data.data || [];
+    },
+  });
+
+  // Fetch peers
+  const {
+    data: peers = [],
+    isLoading: peersLoading,
+    refetch: refetchPeers,
+  } = useQuery<UserProfile[]>({
     queryKey: ["peers", search, selectedDept],
     queryFn: async () => {
       const res = await mobileApiClient.get("/users/search", {
@@ -53,13 +90,15 @@ export default function ExploreScreen() {
   const bookMutation = useMutation({
     mutationFn: async () => {
       if (!selectedTutor || !selectedSkill) return;
-      const scheduledTime = new Date(Date.now() + scheduledHoursAhead * 60 * 60 * 1000).toISOString();
+      const scheduledTime = new Date(
+        Date.now() + scheduledHoursAhead * 60 * 60 * 1000
+      ).toISOString();
       const res = await mobileApiClient.post("/bookings", {
         tutorId: selectedTutor._id,
         skill: selectedSkill,
         campusHub: selectedHub,
         scheduledTime,
-        durationHours: 1,
+        durationHours,
       });
       return res.data;
     },
@@ -67,7 +106,7 @@ export default function ExploreScreen() {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Alert.alert(
         "Session Booked!",
-        "1 Token has been locked into escrow. The tutor must confirm to accept.",
+        `${durationHours} Token(s) locked into escrow. The tutor must confirm to accept.`,
         [{ text: "OK", onPress: () => setSelectedTutor(null) }]
       );
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
@@ -75,36 +114,92 @@ export default function ExploreScreen() {
     },
     onError: async (err: any) => {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Booking Failed", err.response?.data?.message || err.message || "Could not book session");
+      Alert.alert(
+        "Booking Failed",
+        err.response?.data?.message || err.message || "Could not book session"
+      );
     },
   });
 
-  const openBooking = (tutor: UserProfile) => {
+  const openBooking = (
+    tutor: UserProfile,
+    presetSkill?: string,
+    presetHub?: CampusHub,
+    presetDuration?: number
+  ) => {
     if (user && user._id === tutor._id) {
       Alert.alert("Anti-Self Trading", "You cannot book a skill session with yourself.");
       return;
     }
-    if (user && user.tokenBalance < 1) {
-      Alert.alert("Insufficient Tokens", "You need at least 1 Token in your balance to book a session.");
+    const hrs = presetDuration || 1;
+    if (user && user.tokenBalance < hrs) {
+      Alert.alert(
+        "Insufficient Tokens",
+        `You need at least ${hrs} Token(s) in your balance to book this session.`
+      );
       return;
     }
     setSelectedTutor(tutor);
-    setSelectedSkill(tutor.skillsToTeach?.[0] || "General Tutoring");
-    setSelectedHub(CampusHubSchema.options[0]);
+    setSelectedSkill(presetSkill || tutor.skillsToTeach?.[0] || "General Tutoring");
+    setSelectedHub(presetHub || tutor.campusHubPreference || CampusHubSchema.options[0]);
+    setDurationHours(hrs);
     setScheduledHoursAhead(24);
   };
 
+  // Hide logged-in user's own cards & own offers
   const filteredPeers = peers.filter((p) => p._id !== user?._id);
+  const filteredOffers = offers.filter((o) => o.tutor?._id !== user?._id);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
+      {/* View Mode Switcher */}
+      <View style={[styles.modeBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <TouchableOpacity
+          style={[
+            styles.modeBtn,
+            viewMode === "offers" && { backgroundColor: colors.primaryBtn },
+          ]}
+          onPress={() => setViewMode("offers")}
+        >
+          <Text
+            style={[
+              styles.modeBtnText,
+              { color: viewMode === "offers" ? colors.primaryBtnText : colors.muted },
+            ]}
+          >
+            Skill Offers ({filteredOffers.length})
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[
+            styles.modeBtn,
+            viewMode === "peers" && { backgroundColor: colors.primaryBtn },
+          ]}
+          onPress={() => setViewMode("peers")}
+        >
+          <Text
+            style={[
+              styles.modeBtnText,
+              { color: viewMode === "peers" ? colors.primaryBtnText : colors.muted },
+            ]}
+          >
+            Students ({filteredPeers.length})
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       {/* Search Header */}
-      <View style={styles.searchBarContainer}>
-        <Search size={18} color={COLORS.slate400} style={styles.searchIcon} />
+      <View
+        style={[
+          styles.searchBarContainer,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+      >
+        <Search size={18} color={colors.muted} style={styles.searchIcon} />
         <TextInput
-          style={styles.searchInput}
-          placeholder="Search by skill, tutor, topic..."
-          placeholderTextColor={COLORS.slate400}
+          style={[styles.searchInput, { color: colors.text }]}
+          placeholder="Search skill, topic, or tutor..."
+          placeholderTextColor={colors.muted}
           value={search}
           onChangeText={setSearch}
           clearButtonMode="while-editing"
@@ -123,10 +218,21 @@ export default function ExploreScreen() {
             return (
               <TouchableOpacity
                 key={dept}
-                style={[styles.deptPill, isSelected && styles.deptPillActive]}
+                style={[
+                  styles.deptPill,
+                  {
+                    backgroundColor: isSelected ? colors.primaryBtn : colors.surface,
+                    borderColor: colors.border,
+                  },
+                ]}
                 onPress={() => setSelectedDept(dept)}
               >
-                <Text style={[styles.deptPillText, isSelected && styles.deptPillTextActive]}>
+                <Text
+                  style={[
+                    styles.deptPillText,
+                    { color: isSelected ? colors.primaryBtnText : colors.text },
+                  ]}
+                >
                   {dept}
                 </Text>
               </TouchableOpacity>
@@ -135,73 +241,224 @@ export default function ExploreScreen() {
         </ScrollView>
       </View>
 
-      {/* Tutor List */}
-      {isLoading ? (
+      {/* Main List */}
+      {viewMode === "offers" ? (
+        offersLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={colors.gold} />
+          </View>
+        ) : (
+          <FlatList
+            data={filteredOffers}
+            keyExtractor={(item) => item._id}
+            contentContainerStyle={styles.listContent}
+            onRefresh={refetchOffers}
+            refreshing={offersLoading}
+            ListEmptyComponent={
+              <View style={styles.emptyContainer}>
+                <BookOpen size={44} color={colors.muted} />
+                <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                  No Live Skill Offers Yet
+                </Text>
+                <Text style={[styles.emptySubtitle, { color: colors.muted }]}>
+                  Tap "Offer Skill" below to post the first class or check the Students tab!
+                </Text>
+              </View>
+            }
+            renderItem={({ item }) => (
+              <View
+                style={[
+                  styles.tutorCard,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+              >
+                <TouchableOpacity
+                  style={styles.cardHeader}
+                  onPress={() => setProfileUser(item.tutor)}
+                >
+                  {item.tutor.avatarUrl ? (
+                    <Image source={{ uri: item.tutor.avatarUrl }} style={styles.avatarImg} />
+                  ) : (
+                    <View style={[styles.avatar, { backgroundColor: colors.primaryBtn }]}>
+                      <Text style={[styles.avatarText, { color: colors.primaryBtnText }]}>
+                        {item.tutor.name.charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                  )}
+                  <View style={styles.tutorInfo}>
+                    <Text style={[styles.tutorName, { color: colors.text }]}>
+                      {item.tutor.name}
+                    </Text>
+                    <Text style={[styles.tutorDept, { color: colors.muted }]}>
+                      {item.tutor.username ? `@${item.tutor.username} • ` : ""}
+                      {item.tutor.department}
+                    </Text>
+                    <View style={styles.ratingRow}>
+                      <Star size={13} color={colors.gold} fill={colors.gold} />
+                      <Text style={[styles.ratingText, { color: colors.gold }]}>
+                        {(item.tutor.rating ?? 5).toFixed(1)} ({item.tutor.reviewCount ?? 0} reviews)
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={[styles.costPill, { backgroundColor: colors.badgeBg }]}>
+                    <Coins size={12} color={colors.badgeText} />
+                    <Text style={[styles.costPillText, { color: colors.badgeText }]}>
+                      {item.tokenCost} Token{item.tokenCost > 1 ? "s" : ""}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                <Text style={[styles.offerSkillTitle, { color: colors.text }]}>{item.skill}</Text>
+                {item.description ? (
+                  <Text style={[styles.offerDesc, { color: colors.muted }]}>
+                    {item.description}
+                  </Text>
+                ) : null}
+
+                <View style={styles.offerMeta}>
+                  <View style={styles.metaItem}>
+                    <MapPin size={13} color={colors.gold} />
+                    <Text style={[styles.metaText, { color: colors.textSecondary }]}>
+                      {item.campusHub}
+                    </Text>
+                  </View>
+                  <View style={styles.metaItem}>
+                    <Clock size={13} color={colors.gold} />
+                    <Text style={[styles.metaText, { color: colors.textSecondary }]}>
+                      {item.availableTime} • {item.durationHours}h
+                    </Text>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  style={[styles.bookButton, { backgroundColor: colors.primaryBtn }]}
+                  onPress={() =>
+                    openBooking(item.tutor, item.skill, item.campusHub, item.durationHours)
+                  }
+                >
+                  <Text style={[styles.bookButtonText, { color: colors.primaryBtnText }]}>
+                    Sign Up & Book ({item.tokenCost} Token{item.tokenCost > 1 ? "s" : ""})
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          />
+        )
+      ) : peersLoading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={COLORS.teal} />
-          <Text style={styles.loadingText}>Discovering IBA campus peers...</Text>
+          <ActivityIndicator size="large" color={colors.gold} />
         </View>
       ) : (
         <FlatList
           data={filteredPeers}
           keyExtractor={(item) => item._id}
           contentContainerStyle={styles.listContent}
-          onRefresh={refetch}
-          refreshing={isLoading}
+          onRefresh={refetchPeers}
+          refreshing={peersLoading}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <BookOpen size={48} color={COLORS.slate300} />
-              <Text style={styles.emptyTitle}>No Tutors Found</Text>
-              <Text style={styles.emptySubtitle}>Try searching for another skill or department</Text>
+              <BookOpen size={44} color={colors.muted} />
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>No Other Students Found</Text>
+              <Text style={[styles.emptySubtitle, { color: colors.muted }]}>
+                Try searching another skill or department.
+              </Text>
             </View>
           }
           renderItem={({ item }) => (
-            <View style={styles.tutorCard}>
-              <View style={styles.cardHeader}>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>
-                    {item.name
-                      .split(" ")
-                      .map((n) => n[0])
-                      .slice(0, 2)
-                      .join("")
-                      .toUpperCase()}
-                  </Text>
-                </View>
+            <View
+              style={[
+                styles.tutorCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <TouchableOpacity
+                style={styles.cardHeader}
+                onPress={() => setProfileUser(item)}
+              >
+                {item.avatarUrl ? (
+                  <Image source={{ uri: item.avatarUrl }} style={styles.avatarImg} />
+                ) : (
+                  <View style={[styles.avatar, { backgroundColor: colors.primaryBtn }]}>
+                    <Text style={[styles.avatarText, { color: colors.primaryBtnText }]}>
+                      {item.name.charAt(0).toUpperCase()}
+                    </Text>
+                  </View>
+                )}
                 <View style={styles.tutorInfo}>
-                  <Text style={styles.tutorName}>{item.name}</Text>
-                  <Text style={styles.tutorDept}>{item.department}</Text>
+                  <Text style={[styles.tutorName, { color: colors.text }]}>{item.name}</Text>
+                  <Text style={[styles.tutorDept, { color: colors.muted }]}>
+                    {item.username ? `@${item.username} • ` : ""}
+                    {item.department}
+                  </Text>
                   <View style={styles.ratingRow}>
-                    <Star size={14} color={COLORS.gold} fill={COLORS.gold} />
-                    <Text style={styles.ratingText}>
-                      {item.rating.toFixed(1)}{" "}
-                      <Text style={styles.reviewCount}>({item.reviewCount} reviews)</Text>
+                    <Star size={13} color={colors.gold} fill={colors.gold} />
+                    <Text style={[styles.ratingText, { color: colors.gold }]}>
+                      {(item.rating ?? 5).toFixed(1)} ({item.reviewCount ?? 0} reviews)
                     </Text>
                   </View>
                 </View>
-              </View>
-
-              <View style={styles.skillsSection}>
-                <Text style={styles.skillsLabel}>Offered Skills:</Text>
-                <View style={styles.skillsRow}>
-                  {(item.skillsToTeach || []).map((skill, idx) => (
-                    <View key={idx} style={styles.skillBadge}>
-                      <Text style={styles.skillBadgeText}>{skill}</Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-
-              <TouchableOpacity
-                style={styles.bookButton}
-                onPress={() => openBooking(item)}
-              >
-                <Text style={styles.bookButtonText}>Book 1-Hour Session (1 Token)</Text>
               </TouchableOpacity>
+
+              <View style={styles.skillsRow}>
+                {(item.skillsToTeach || []).map((skill, idx) => (
+                  <View key={idx} style={[styles.skillBadge, { backgroundColor: colors.badgeBg }]}>
+                    <Text style={[styles.skillBadgeText, { color: colors.badgeText }]}>
+                      {skill}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+                <TouchableOpacity
+                  style={[styles.profileBtn, { borderColor: colors.border }]}
+                  onPress={() => setProfileUser(item)}
+                >
+                  <Text style={[styles.profileBtnText, { color: colors.text }]}>View Profile</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.bookButton, { flex: 1, backgroundColor: colors.primaryBtn }]}
+                  onPress={() => openBooking(item)}
+                >
+                  <Text style={[styles.bookButtonText, { color: colors.primaryBtnText }]}>
+                    Book Session
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
           )}
         />
       )}
+
+      {/* Bottom Offer Skill Bar */}
+      <View style={[styles.offerFooter, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+        <TouchableOpacity
+          style={[styles.offerSkillBtn, { backgroundColor: colors.primaryBtn }]}
+          onPress={() => setOfferModalOpen(true)}
+        >
+          <PlusCircle size={18} color={colors.primaryBtnText} />
+          <Text style={[styles.offerSkillBtnText, { color: colors.primaryBtnText }]}>
+            Offer Skill
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Modals */}
+      <OfferSkillModal
+        visible={offerModalOpen}
+        onClose={() => setOfferModalOpen(false)}
+        onSuccess={() => {
+          refetchOffers();
+          refetchPeers();
+        }}
+      />
+
+      <UserProfileModal
+        user={profileUser}
+        visible={!!profileUser}
+        onClose={() => setProfileUser(null)}
+        onBook={(u) => openBooking(u)}
+      />
 
       {/* Booking Modal */}
       {selectedTutor && (
@@ -212,73 +469,91 @@ export default function ExploreScreen() {
           onRequestClose={() => setSelectedTutor(null)}
         >
           <View style={styles.modalBackdrop}>
-            <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>Book Session with {selectedTutor.name}</Text>
-              <Text style={styles.modalSubtitle}>Escrow Deposit: 1 SkillX Token</Text>
+            <View
+              style={[
+                styles.modalContent,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <Text style={[styles.modalTitle, { color: colors.text }]}>
+                Book Session with {selectedTutor.name}
+              </Text>
+              <Text style={[styles.modalSubtitle, { color: colors.gold }]}>
+                Escrow Deposit: {durationHours} SkillX Token{durationHours > 1 ? "s" : ""}
+              </Text>
 
-              <Text style={styles.modalSectionLabel}>Select Skill</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
-                {(selectedTutor.skillsToTeach || []).map((s) => (
-                  <TouchableOpacity
-                    key={s}
-                    style={[styles.skillSelectChip, selectedSkill === s && styles.skillSelectChipActive]}
-                    onPress={() => setSelectedSkill(s)}
-                  >
-                    <Text style={[styles.skillSelectText, selectedSkill === s && styles.skillSelectTextActive]}>
-                      {s}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
+              <Text style={[styles.modalSectionLabel, { color: colors.muted }]}>Skill</Text>
+              <TextInput
+                style={[
+                  styles.skillInput,
+                  {
+                    backgroundColor: colors.surfaceAlt,
+                    borderColor: colors.border,
+                    color: colors.text,
+                  },
+                ]}
+                value={selectedSkill}
+                onChangeText={setSelectedSkill}
+              />
 
               <CampusHubPicker selectedHub={selectedHub} onSelectHub={setSelectedHub} />
 
-              <Text style={[styles.modalSectionLabel, { marginTop: 16 }]}>Schedule</Text>
+              <Text style={[styles.modalSectionLabel, { color: colors.muted, marginTop: 14 }]}>
+                Schedule
+              </Text>
               <View style={styles.scheduleRow}>
                 {[
                   { label: "Tomorrow", hours: 24 },
                   { label: "In 2 Days", hours: 48 },
                   { label: "In 3 Days", hours: 72 },
-                ].map((item) => (
-                  <TouchableOpacity
-                    key={item.hours}
-                    style={[
-                      styles.scheduleChip,
-                      scheduledHoursAhead === item.hours && styles.scheduleChipActive,
-                    ]}
-                    onPress={() => setScheduledHoursAhead(item.hours)}
-                  >
-                    <Clock size={14} color={scheduledHoursAhead === item.hours ? COLORS.teal : COLORS.slate500} />
-                    <Text
+                ].map((item) => {
+                  const active = scheduledHoursAhead === item.hours;
+                  return (
+                    <TouchableOpacity
+                      key={item.hours}
                       style={[
-                        styles.scheduleChipText,
-                        scheduledHoursAhead === item.hours && styles.scheduleChipTextActive,
+                        styles.scheduleChip,
+                        {
+                          backgroundColor: active ? colors.primaryBtn : colors.surfaceAlt,
+                          borderColor: colors.border,
+                        },
                       ]}
+                      onPress={() => setScheduledHoursAhead(item.hours)}
                     >
-                      {item.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: "700",
+                          color: active ? colors.primaryBtnText : colors.text,
+                        }}
+                      >
+                        {item.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
 
               <View style={styles.modalActions}>
                 <TouchableOpacity
-                  style={styles.cancelBtn}
+                  style={[styles.cancelBtn, { borderColor: colors.border }]}
                   onPress={() => setSelectedTutor(null)}
                   disabled={bookMutation.isPending}
                 >
-                  <Text style={styles.cancelBtnText}>Cancel</Text>
+                  <Text style={{ fontWeight: "700", color: colors.text }}>Cancel</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={styles.confirmBtn}
+                  style={[styles.confirmBtn, { backgroundColor: colors.primaryBtn }]}
                   onPress={() => bookMutation.mutate()}
                   disabled={bookMutation.isPending}
                 >
                   {bookMutation.isPending ? (
-                    <ActivityIndicator color="#FFFFFF" />
+                    <ActivityIndicator color={colors.primaryBtnText} />
                   ) : (
-                    <Text style={styles.confirmBtnText}>Confirm Escrow (1 Token)</Text>
+                    <Text style={{ fontWeight: "800", color: colors.primaryBtnText }}>
+                      Confirm Escrow ({durationHours} Token{durationHours > 1 ? "s" : ""})
+                    </Text>
                   )}
                 </TouchableOpacity>
               </View>
@@ -293,19 +568,31 @@ export default function ExploreScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.slate50,
+  },
+  modeBar: {
+    flexDirection: "row",
+    padding: 8,
+    gap: 8,
+    borderBottomWidth: 1,
+  },
+  modeBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  modeBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
   },
   searchBarContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    marginHorizontal: 16,
-    marginTop: 12,
+    margin: 12,
     marginBottom: 8,
     paddingHorizontal: 12,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: COLORS.slate200,
     height: 44,
   },
   searchIcon: {
@@ -314,266 +601,249 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 14,
-    color: COLORS.slate900,
   },
   deptFilterWrapper: {
-    paddingVertical: 4,
+    marginBottom: 6,
   },
   deptList: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     gap: 8,
   },
   deptPill: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: "#FFFFFF",
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: COLORS.slate200,
-  },
-  deptPillActive: {
-    backgroundColor: COLORS.navy,
-    borderColor: COLORS.navy,
   },
   deptPillText: {
-    fontSize: 13,
-    color: COLORS.slate600,
-    fontWeight: "500",
-  },
-  deptPillTextActive: {
-    color: "#FFFFFF",
-    fontWeight: "700",
+    fontSize: 12,
+    fontWeight: "600",
   },
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
   },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 14,
-    color: COLORS.slate500,
-  },
   listContent: {
-    padding: 16,
-    paddingBottom: 32,
-    gap: 16,
+    padding: 12,
+    paddingBottom: 90,
+    gap: 12,
   },
   emptyContainer: {
-    paddingVertical: 64,
+    paddingVertical: 50,
     alignItems: "center",
-    justifyContent: "center",
+    paddingHorizontal: 24,
   },
   emptyTitle: {
     fontSize: 16,
-    fontWeight: "700",
-    color: COLORS.slate700,
+    fontWeight: "800",
     marginTop: 12,
   },
   emptySubtitle: {
     fontSize: 13,
-    color: COLORS.slate400,
+    textAlign: "center",
     marginTop: 4,
   },
   tutorCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: COLORS.slate200,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 1,
+    padding: 14,
   },
   cardHeader: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 10,
+  },
+  avatarImg: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
   },
   avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: COLORS.navy,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 12,
   },
   avatarText: {
-    color: "#FFFFFF",
+    fontWeight: "800",
     fontSize: 16,
-    fontWeight: "700",
   },
   tutorInfo: {
     flex: 1,
   },
   tutorName: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: COLORS.slate900,
+    fontSize: 15,
+    fontWeight: "800",
   },
   tutorDept: {
-    fontSize: 13,
-    color: COLORS.slate500,
-    marginTop: 2,
+    fontSize: 12,
+    marginTop: 1,
   },
   ratingRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 4,
+    gap: 4,
+    marginTop: 2,
   },
   ratingText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: COLORS.slate800,
-    marginLeft: 4,
-  },
-  reviewCount: {
     fontSize: 12,
-    color: COLORS.slate400,
-    fontWeight: "400",
+    fontWeight: "700",
   },
-  skillsSection: {
-    marginTop: 12,
+  costPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
-  skillsLabel: {
+  costPillText: {
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  offerSkillTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    marginTop: 10,
+  },
+  offerDesc: {
+    fontSize: 13,
+    marginTop: 4,
+    lineHeight: 18,
+  },
+  offerMeta: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    marginTop: 10,
+    marginBottom: 12,
+  },
+  metaItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  metaText: {
     fontSize: 12,
     fontWeight: "600",
-    color: COLORS.slate500,
-    marginBottom: 6,
   },
   skillsRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 6,
+    marginTop: 10,
   },
   skillBadge: {
-    backgroundColor: "#EFF6FF",
-    borderColor: "#BFDBFE",
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
   },
   skillBadgeText: {
     fontSize: 12,
-    color: COLORS.navy,
-    fontWeight: "500",
+    fontWeight: "600",
   },
-  bookButton: {
-    backgroundColor: COLORS.navy,
-    borderRadius: 8,
-    paddingVertical: 10,
-    alignItems: "center",
-    marginTop: 14,
+  profileBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: "center",
   },
-  bookButtonText: {
-    color: "#FFFFFF",
+  profileBtnText: {
     fontSize: 13,
     fontWeight: "700",
   },
+  bookButton: {
+    paddingVertical: 11,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  bookButtonText: {
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  offerFooter: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+  },
+  offerSkillBtn: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: 12,
+  },
+  offerSkillBtnText: {
+    fontSize: 15,
+    fontWeight: "800",
+  },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(0,0,0,0.55)",
     justifyContent: "flex-end",
   },
   modalContent: {
-    backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: 1,
     padding: 20,
-    maxHeight: "85%",
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: "800",
-    color: COLORS.navy,
   },
   modalSubtitle: {
     fontSize: 13,
-    color: COLORS.gold,
-    fontWeight: "600",
+    fontWeight: "700",
     marginTop: 2,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   modalSectionLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "700",
-    color: COLORS.slate700,
-    marginBottom: 8,
+    marginBottom: 6,
   },
-  skillSelectChip: {
+  skillInput: {
+    borderWidth: 1,
+    borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: COLORS.slate100,
-    marginRight: 8,
-  },
-  skillSelectChipActive: {
-    backgroundColor: COLORS.navy,
-  },
-  skillSelectText: {
-    fontSize: 13,
-    color: COLORS.slate700,
-    fontWeight: "500",
-  },
-  skillSelectTextActive: {
-    color: "#FFFFFF",
-    fontWeight: "700",
+    paddingVertical: 9,
+    fontSize: 14,
+    marginBottom: 14,
   },
   scheduleRow: {
     flexDirection: "row",
     gap: 8,
-    marginBottom: 20,
+    marginBottom: 16,
   },
   scheduleChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: COLORS.slate300,
-  },
-  scheduleChipActive: {
-    borderColor: COLORS.teal,
-    backgroundColor: "#F0FDFA",
-  },
-  scheduleChipText: {
-    fontSize: 12,
-    color: COLORS.slate600,
-  },
-  scheduleChipTextActive: {
-    color: COLORS.teal,
-    fontWeight: "700",
+    alignItems: "center",
   },
   modalActions: {
     flexDirection: "row",
-    gap: 12,
+    gap: 10,
+    marginTop: 6,
   },
   cancelBtn: {
-    flex: 1,
+    paddingHorizontal: 18,
     paddingVertical: 12,
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: COLORS.slate300,
-    alignItems: "center",
-  },
-  cancelBtnText: {
-    color: COLORS.slate700,
-    fontWeight: "600",
+    justifyContent: "center",
   },
   confirmBtn: {
-    flex: 2,
-    backgroundColor: COLORS.teal,
+    flex: 1,
     paddingVertical: 12,
-    borderRadius: 8,
+    borderRadius: 10,
     alignItems: "center",
-  },
-  confirmBtnText: {
-    color: "#FFFFFF",
-    fontWeight: "700",
+    justifyContent: "center",
   },
 });

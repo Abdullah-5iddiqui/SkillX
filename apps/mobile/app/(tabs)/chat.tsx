@@ -14,6 +14,7 @@ import { COLORS } from "../../src/constants/theme";
 import { SessionBooking, UserProfile } from "@skillx/shared-contracts";
 import { mobileApiClient } from "../../src/services/mobileApiClient";
 import { useMobileAuth } from "../../src/hooks/useMobileAuth";
+import { useAppTheme } from "../../src/context/ThemeContext";
 
 function getPeerId(peer: string | UserProfile): string {
   return typeof peer === "string" ? peer : peer._id;
@@ -26,6 +27,7 @@ function getPeerName(peer: string | UserProfile, fallback: string): string {
 export default function ChatListScreen() {
   const router = useRouter();
   const { user } = useMobileAuth();
+  const { colors } = useAppTheme();
 
   const { data: sessions = [], isLoading, refetch } = useQuery<SessionBooking[]>({
     queryKey: ["chat-sessions"],
@@ -40,7 +42,7 @@ export default function ChatListScreen() {
   });
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
       {isLoading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={COLORS.teal} />
@@ -69,7 +71,7 @@ export default function ChatListScreen() {
 
             return (
               <TouchableOpacity
-                style={styles.chatCard}
+                style={[styles.chatCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
                 onPress={() => router.push(`/chat/${item._id}`)}
               >
                 <View style={styles.avatar}>

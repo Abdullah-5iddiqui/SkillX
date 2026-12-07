@@ -24,10 +24,12 @@ import { COLORS } from "../../src/constants/theme";
 import { TransactionType, WalletSummary } from "@skillx/shared-contracts";
 import { mobileApiClient } from "../../src/services/mobileApiClient";
 import { useMobileAuth } from "../../src/hooks/useMobileAuth";
+import { useAppTheme } from "../../src/context/ThemeContext";
 
 export default function WalletScreen() {
   const router = useRouter();
   const { user, logout, refreshProfile } = useMobileAuth();
+  const { colors } = useAppTheme();
 
   const { data: wallet, isLoading, refetch } = useQuery<WalletSummary>({
     queryKey: ["wallet"],
@@ -72,13 +74,13 @@ export default function WalletScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
       {/* Header Profile Info */}
-      <View style={styles.profileSection}>
+      <View style={[styles.profileSection, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <View style={styles.profileInfo}>
-          <Text style={styles.profileName}>{user?.name || "Student"}</Text>
-          <Text style={styles.profileEmail}>{user?.email}</Text>
-          <Text style={styles.profileDept}>{user?.department}</Text>
+          <Text style={[styles.profileName, { color: colors.text }]}>{user?.name || "Student"}</Text>
+          <Text style={[styles.profileEmail, { color: colors.muted }]}>{user?.email}</Text>
+          <Text style={[styles.profileDept, { color: colors.gold }]}>{user?.department}</Text>
         </View>
         <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
           <LogOut size={18} color="#DC2626" />

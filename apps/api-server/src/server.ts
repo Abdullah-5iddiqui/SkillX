@@ -10,6 +10,7 @@ import bookingRoutes from "./routes/bookingRoutes";
 import walletRoutes from "./routes/walletRoutes";
 import chatRoutes from "./routes/chatRoutes";
 import reviewRoutes from "./routes/reviewRoutes";
+import offerRoutes from "./routes/offerRoutes";
 import { initializeSockets } from "./sockets/socketManager";
 
 export const app = express();
@@ -42,6 +43,7 @@ app.use("/api/v1/bookings", bookingRoutes);
 app.use("/api/v1/wallet", walletRoutes);
 app.use("/api/v1/sessions", chatRoutes);
 app.use("/api/v1/reviews", reviewRoutes);
+app.use("/api/v1/offers", offerRoutes);
 
 // Global Error Handler
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
